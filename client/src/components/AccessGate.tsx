@@ -39,6 +39,7 @@ export default function AccessGate() {
       <div className="construction-orbit construction-orbit-one" />
       <div className="construction-orbit construction-orbit-two" />
       <section className="construction-card" aria-labelledby="titulo-entrada">
+        <div className="construction-brand">JAMES</div>
         <div className="construction-topline">
           <span>
             <span className="construction-status-dot" /> ACESSO RESTRITO
