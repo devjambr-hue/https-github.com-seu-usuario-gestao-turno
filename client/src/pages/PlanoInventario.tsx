@@ -26,18 +26,19 @@ import TabelaHeadcount from "@/components/TabelaHeadcount";
 import { trpc } from "@/lib/trpc";
 import { gas } from "@/api/gas";
 import { isGasRuntime } from "@/lib/gasEnv";
-import {
-  carregarColaboradores,
-  type Colaborador,
-} from "@/lib/colaboradoresLocal";
+import { carregarColaboradores, type Colaborador } from "@/lib/colaboradoresLocal";
 import { carregarFuncoes } from "@/lib/funcoesLocal";
 import {
   aplicarOverrides,
   calcularOverride,
   carregarOverrides,
-  salvarOverrides,
   type OverridesNomes,
 } from "@/lib/nomesPlanoLocal";
+import {
+  carregarDadosInventario,
+  salvarOverridesRemoto,
+  type OrigemInventario,
+} from "@/lib/inventarioSupabase";
 import {
   funcaoDaLinhaPlano,
   funcaoDoColaborador,
@@ -264,9 +265,8 @@ export default function PlanoInventario() {
     return defaultHeadcountData[FALLBACK_SHIFT_CODE] ?? [];
   });
 
-  // Cadastro de colaboradores e funções são locais: nenhuma chamada de rede.
-  // Recarrega ao voltar o foco para a aba, porque a edição acontece em outra
-  // tela e o componente não é remontado ao navegar de volta.
+  // Cadastro, funções e ajustes de nomes vêm do Supabase. O cache do navegador
+  // preenche a tela na primeira pintura e cobre a falta de rede.
   const [colaboradores, setColaboradores] = useState<Colaborador[]>(() =>
     carregarColaboradores()
   );
@@ -274,21 +274,25 @@ export default function PlanoInventario() {
   const [overridesNomes, setOverridesNomes] = useState<OverridesNomes>(() =>
     carregarOverrides()
   );
+  const [origemNomes, setOrigemNomes] = useState<OrigemInventario>("local");
+  const [erroNomes, setErroNomes] = useState<string | undefined>();
+
+  const sincronizarInventario = useCallback(async () => {
+    const dados = await carregarDadosInventario();
+    setColaboradores(dados.colaboradores);
+    setFuncoes(dados.funcoes);
+    setOverridesNomes(dados.overrides);
+    setOrigemNomes(dados.origem);
+    setErroNomes(dados.erro);
+  }, []);
 
   useEffect(() => {
-    const recarregar = () => {
-      setColaboradores(carregarColaboradores());
-      setFuncoes(carregarFuncoes());
-      setOverridesNomes(carregarOverrides());
-    };
-    recarregar();
-    window.addEventListener("storage", recarregar);
-    window.addEventListener("focus", recarregar);
-    return () => {
-      window.removeEventListener("storage", recarregar);
-      window.removeEventListener("focus", recarregar);
-    };
-  }, []);
+    void sincronizarInventario();
+    // O cadastro é editado em outra rota; ao voltar o foco para a aba, relê.
+    const aoFocar = () => void sincronizarInventario();
+    window.addEventListener("focus", aoFocar);
+    return () => window.removeEventListener("focus", aoFocar);
+  }, [sincronizarInventario]);
 
   // A escala chega do servidor de forma assíncrona, então o turno inicial só pode
   // ser resolvido depois do primeiro carregamento. Isso roda uma única vez: refetches
@@ -421,22 +425,29 @@ export default function PlanoInventario() {
       const derivados = nomesDerivadosPorLinhaId[linhaId] ?? [];
       const override = calcularOverride(derivados, nomes);
 
-      setOverridesNomes(anterior => {
-        const porLinha = { ...(anterior[turnoSelecionado] ?? {}) };
-        if (!override.adicionados.length && !override.removidos.length) {
-          delete porLinha[linhaId];
-        } else {
-          porLinha[linhaId] = override;
+      const porLinha = { ...(overridesNomes[turnoSelecionado] ?? {}) };
+      if (!override.adicionados.length && !override.removidos.length) {
+        delete porLinha[linhaId];
+      } else {
+        porLinha[linhaId] = override;
+      }
+      const proximo: OverridesNomes = {
+        ...overridesNomes,
+        [turnoSelecionado]: porLinha,
+      };
+
+      setOverridesNomes(proximo);
+      void salvarOverridesRemoto(proximo).then(resultado => {
+        setOrigemNomes(resultado.sincronizado ? "supabase" : "local");
+        setErroNomes(resultado.erro);
+        if (!resultado.sincronizado) {
+          toast.warning("Nome salvo apenas neste navegador.", {
+            description: resultado.erro,
+          });
         }
-        const proximo: OverridesNomes = {
-          ...anterior,
-          [turnoSelecionado]: porLinha,
-        };
-        salvarOverrides(proximo);
-        return proximo;
       });
     },
-    [nomesDerivadosPorLinhaId, turnoSelecionado]
+    [nomesDerivadosPorLinhaId, overridesNomes, turnoSelecionado]
   );
 
   /** Nomes do turno que não caem em nenhuma linha do quadro. */
@@ -667,6 +678,13 @@ export default function PlanoInventario() {
                 .join(", ")}
             </p>
           )}
+          <p className="mt-1 text-[10px] text-gray-400">
+            {origemNomes === "supabase"
+              ? "Nomes e funções sincronizados com o Supabase."
+              : `Nomes e funções salvos apenas neste navegador${
+                  erroNomes ? ` — ${erroNomes}` : ""
+                }.`}
+          </p>
         </div>
 
         {/* Capacidade Operacional & Metas (4 colunas) */}

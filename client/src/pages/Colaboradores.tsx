@@ -1,20 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, Pencil, Plus, Save, X, RotateCcw } from "lucide-react";
 import {
-  atualizarColaborador,
-  carregarColaboradores,
-  criarColaborador,
-  excluirColaborador,
-  type Colaborador,
-} from "@/lib/colaboradoresLocal";
+  Trash2,
+  Pencil,
+  Plus,
+  Save,
+  X,
+  RotateCcw,
+  Cloud,
+  CloudOff,
+  RefreshCw,
+} from "lucide-react";
+import { carregarColaboradores, type Colaborador } from "@/lib/colaboradoresLocal";
+import { carregarFuncoes, novoIdFuncao } from "@/lib/funcoesLocal";
 import {
-  carregarFuncoes,
-  novoIdFuncao,
-  restaurarFuncoesPadrao,
-  salvarFuncoes,
-} from "@/lib/funcoesLocal";
-import { normalizarTexto, type FuncaoConfig } from "@shared/colaboradorFuncao";
+  atualizarColaboradorRemoto,
+  carregarDadosInventario,
+  criarColaboradorRemoto,
+  excluirColaboradorRemoto,
+  salvarFuncoesRemoto,
+  type OrigemInventario,
+} from "@/lib/inventarioSupabase";
+import {
+  funcoesPadrao,
+  normalizarTexto,
+  type FuncaoConfig,
+} from "@shared/colaboradorFuncao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +56,11 @@ const FORM_FUNCAO_VAZIO = {
 };
 
 export default function Colaboradores() {
-  const [items, setItems] = useState<Colaborador[]>([]);
+  // Abre com a cópia do navegador e busca o banco em seguida: a tela nunca
+  // fica vazia esperando rede.
+  const [items, setItems] = useState<Colaborador[]>(() =>
+    carregarColaboradores()
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(FORM_VAZIO);
   const [funcaoOutro, setFuncaoOutro] = useState(false);
@@ -56,14 +71,49 @@ export default function Colaboradores() {
   const [novaFuncao, setNovaFuncao] = useState(FORM_FUNCAO_VAZIO);
   const [funcaoEditando, setFuncaoEditando] = useState<string | null>(null);
 
-  const carregar = useCallback(() => {
-    setItems(carregarColaboradores());
-    setFuncoes(carregarFuncoes());
+  const [origem, setOrigem] = useState<OrigemInventario>("local");
+  const [erroSync, setErroSync] = useState<string | undefined>();
+  const [carregando, setCarregando] = useState(true);
+
+  const carregar = useCallback(async () => {
+    setCarregando(true);
+    const dados = await carregarDadosInventario();
+    setItems(dados.colaboradores);
+    setFuncoes(dados.funcoes);
+    setOrigem(dados.origem);
+    setErroSync(dados.erro);
+    setCarregando(false);
   }, []);
 
   useEffect(() => {
-    carregar();
+    void carregar();
   }, [carregar]);
+
+  // Ao voltar o foco para a aba, relê o banco: a alteração pode ter sido feita
+  // em outro dispositivo.
+  useEffect(() => {
+    const aoFocar = () => void carregar();
+    window.addEventListener("focus", aoFocar);
+    return () => window.removeEventListener("focus", aoFocar);
+  }, [carregar]);
+
+  /** Registra o resultado de uma escrita e avisa quando caiu no modo local. */
+  const conferirSincronizacao = (resultado: {
+    sincronizado: boolean;
+    erro?: string;
+  }) => {
+    if (resultado.sincronizado) {
+      setOrigem("supabase");
+      setErroSync(undefined);
+      return;
+    }
+    setOrigem("local");
+    setErroSync(resultado.erro);
+    toast.warning("Salvo apenas neste navegador.", {
+      description:
+        resultado.erro ?? "O Supabase não respondeu; tente novamente.",
+    });
+  };
 
   const resetForm = () => {
     setForm(FORM_VAZIO);
@@ -71,7 +121,7 @@ export default function Colaboradores() {
     setFuncaoOutro(false);
   };
 
-  const salvar = () => {
+  const salvar = async () => {
     if (!form.nome.trim()) {
       toast.error("Nome é obrigatório.");
       return;
@@ -94,12 +144,17 @@ export default function Colaboradores() {
       codigo_alocacao: form.codigo_alocacao.trim(),
     };
 
-    if (editingId) {
-      setItems(atualizarColaborador(editingId, payload));
-      toast.success("Colaborador atualizado.");
-    } else {
-      setItems(criarColaborador(payload));
-      toast.success("Colaborador cadastrado.");
+    const resultado = editingId
+      ? await atualizarColaboradorRemoto(editingId, payload)
+      : await criarColaboradorRemoto(payload);
+
+    setItems(resultado.itens);
+    conferirSincronizacao(resultado);
+
+    if (resultado.sincronizado) {
+      toast.success(
+        editingId ? "Colaborador atualizado." : "Colaborador cadastrado."
+      );
     }
     resetForm();
   };
@@ -120,11 +175,13 @@ export default function Colaboradores() {
     });
   };
 
-  const deletar = (id: string) => {
+  const deletar = async (id: string) => {
     if (!confirm("Deseja realmente excluir este colaborador?")) return;
-    setItems(excluirColaborador(id));
+    const resultado = await excluirColaboradorRemoto(id);
+    setItems(resultado.itens);
+    conferirSincronizacao(resultado);
     if (editingId === id) resetForm();
-    toast.success("Colaborador excluído.");
+    if (resultado.sincronizado) toast.success("Colaborador excluído.");
   };
 
   const total = useMemo(() => items.length, [items]);
@@ -141,7 +198,7 @@ export default function Colaboradores() {
     setNovaFuncao({ nome: funcao.nome, termos: funcao.termos.join(", ") });
   };
 
-  const salvarFuncaoConfig = () => {
+  const salvarFuncaoConfig = async () => {
     const nome = novaFuncao.nome.trim();
     if (!nome) {
       toast.error("Informe o nome da função.");
@@ -170,12 +227,15 @@ export default function Colaboradores() {
       : [...funcoes, { id: novoIdFuncao(), nome, termos }];
 
     setFuncoes(atualizadas);
-    salvarFuncoes(atualizadas);
-    toast.success(funcaoEditando ? "Função atualizada." : "Função adicionada.");
+    const resultado = await salvarFuncoesRemoto(atualizadas);
+    conferirSincronizacao(resultado);
+    if (resultado.sincronizado) {
+      toast.success(funcaoEditando ? "Função atualizada." : "Função adicionada.");
+    }
     cancelarEdicaoFuncao();
   };
 
-  const excluirFuncaoConfig = (funcao: FuncaoConfig) => {
+  const excluirFuncaoConfig = async (funcao: FuncaoConfig) => {
     if (
       !confirm(
         `Remover a função "${funcao.nome}"? Os colaboradores já cadastrados com ela continuam salvos.`
@@ -185,18 +245,22 @@ export default function Colaboradores() {
     }
     const atualizadas = funcoes.filter(f => f.id !== funcao.id);
     setFuncoes(atualizadas);
-    salvarFuncoes(atualizadas);
+    const resultado = await salvarFuncoesRemoto(atualizadas);
+    conferirSincronizacao(resultado);
     if (funcaoEditando === funcao.id) cancelarEdicaoFuncao();
-    toast.success("Função removida.");
+    if (resultado.sincronizado) toast.success("Função removida.");
   };
 
-  const restaurarPadrao = () => {
+  const restaurarPadrao = async () => {
     if (!confirm("Restaurar a lista padrão de funções? A configuração atual será substituída.")) {
       return;
     }
-    setFuncoes(restaurarFuncoesPadrao());
+    const padrao = funcoesPadrao();
+    setFuncoes(padrao);
+    const resultado = await salvarFuncoesRemoto(padrao);
+    conferirSincronizacao(resultado);
     cancelarEdicaoFuncao();
-    toast.success("Funções padrão restauradas.");
+    if (resultado.sincronizado) toast.success("Funções padrão restauradas.");
   };
 
   return (
@@ -309,10 +373,41 @@ export default function Colaboradores() {
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Os dados são salvos localmente neste navegador (localStorage) — sem
-            envio para banco externo.
-          </p>
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
+              origem === "supabase"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-amber-200 bg-amber-50 text-amber-800"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              {origem === "supabase" ? (
+                <>
+                  <Cloud className="h-4 w-4" />
+                  Sincronizado com o Supabase — o cadastro vale para todos os
+                  dispositivos.
+                </>
+              ) : (
+                <>
+                  <CloudOff className="h-4 w-4" />
+                  Sem conexão com o Supabase: as alterações ficam só neste
+                  navegador.
+                  {erroSync ? ` (${erroSync})` : ""}
+                </>
+              )}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void carregar()}
+              disabled={carregando}
+            >
+              <RefreshCw
+                className={`mr-2 h-3.5 w-3.5 ${carregando ? "animate-spin" : ""}`}
+              />
+              Recarregar
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
