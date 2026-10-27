@@ -8,6 +8,7 @@ import PlanoInventario from "./pages/PlanoInventario";
 import PlanoAcao from "./pages/PlanoAcao";
 import PlanoExecucao from "./pages/PlanoExecucao";
 import PassagemTurno from "./pages/PassagemTurno";
+import Colaboradores from "./pages/Colaboradores";
 import Sobre from "./pages/Sobre";
 
 /**
@@ -34,6 +35,7 @@ function Router() {
       <Route path={"/gestao/turnos/plano-acao"} component={PlanoAcao} />
       <Route path={"/gestao/turnos/plano-execucao"} component={PlanoExecucao} />
       <Route path={"/gestao/turnos/passagem-turno"} component={PassagemTurno} />
+      <Route path={"/gestao/turnos/colaboradores"} component={Colaboradores} />
       {/* SOBRE fica porque o menu do AppLayout (casco) aponta para cá. */}
       <Route path={"/sobre"} component={Sobre} />
       <Route path={"/404"} component={NotFound} />

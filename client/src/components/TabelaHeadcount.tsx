@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import type { HeadcountRow, HeadcountRawInput } from "@shared/headcount";
-import { Plus, Trash2, RotateCcw, Copy, Download, Pencil } from "lucide-react";
+import { normalizarTexto } from "@shared/colaboradorFuncao";
+import {
+  Plus,
+  Trash2,
+  RotateCcw,
+  Copy,
+  Download,
+  Pencil,
+  Check,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 interface Props {
@@ -9,6 +19,18 @@ interface Props {
   onUpdateRaw?: (dados: HeadcountRawInput[]) => void;
   onReset?: () => void;
   editable?: boolean;
+  /**
+   * Nomes dos colaboradores do turno aberto, indexados pelo `id` da linha do
+   * quadro. Linhas ausentes do mapa não recebem lista (função sem vínculo
+   * configurado); linhas presentes com array vazio mostram o aviso de turno
+   * sem cadastro.
+   */
+  nomesPorLinhaId?: Record<string, string[]>;
+  /**
+   * Chamado quando o usuário adiciona, renomeia ou remove um nome no quadro.
+   * Sem este callback, a lista é apenas leitura.
+   */
+  onNomesChange?: (linhaId: string, nomes: string[]) => void;
 }
 
 export const TabelaHeadcount: React.FC<Props> = ({
@@ -17,6 +39,8 @@ export const TabelaHeadcount: React.FC<Props> = ({
   onUpdateRaw,
   onReset,
   editable = true,
+  nomesPorLinhaId,
+  onNomesChange,
 }) => {
   const [novoColaborador, setNovoColaborador] = useState("");
   const [novoPrevisto, setNovoPrevisto] = useState("1");
@@ -30,6 +54,71 @@ export const TabelaHeadcount: React.FC<Props> = ({
    * apontar para a mesma linha.
    */
   const [indiceEmEdicao, setIndiceEmEdicao] = useState<number | null>(null);
+
+  // ─── Edição manual dos nomes exibidos por função ───────────────────────────
+  // Os nomes do cadastro continuam sendo a base; o que o usuário fizer aqui
+  // vira diferença (adicionado/removido) guardada pelo componente pai.
+  const [nomeEmEdicao, setNomeEmEdicao] = useState<{
+    linhaId: string;
+    original: string;
+  } | null>(null);
+  const [valorEdicao, setValorEdicao] = useState("");
+  const [linhaAdicionando, setLinhaAdicionando] = useState<string | null>(null);
+  const [valorNovo, setValorNovo] = useState("");
+
+  const podeEditarNomes = editable && !!onNomesChange;
+
+  const emitirNomes = (linhaId: string, nomes: string[]) => {
+    onNomesChange?.(linhaId, nomes);
+  };
+
+  const adicionarNome = (linhaId: string, nomes: string[]) => {
+    const nome = valorNovo.trim();
+    if (!nome) return;
+    if (nomes.some(item => normalizarTexto(item) === normalizarTexto(nome))) {
+      toast.error("Esse nome já está na lista.");
+      return;
+    }
+    emitirNomes(linhaId, [...nomes, nome]);
+    setLinhaAdicionando(null);
+    setValorNovo("");
+  };
+
+  const salvarNomeEditado = (linhaId: string, nomes: string[]) => {
+    if (!nomeEmEdicao) return;
+    const novo = valorEdicao.trim();
+    if (!novo) {
+      setNomeEmEdicao(null);
+      return;
+    }
+    const original = nomeEmEdicao.original;
+    if (novo === original) {
+      setNomeEmEdicao(null);
+      return;
+    }
+    if (
+      nomes.some(
+        item =>
+          item !== original &&
+          normalizarTexto(item) === normalizarTexto(novo)
+      )
+    ) {
+      toast.error("Já existe um nome igual na lista.");
+      return;
+    }
+    emitirNomes(
+      linhaId,
+      nomes.map(item => (item === original ? novo : item))
+    );
+    setNomeEmEdicao(null);
+  };
+
+  const removerNome = (linhaId: string, nomes: string[], nome: string) => {
+    emitirNomes(
+      linhaId,
+      nomes.filter(item => item !== nome)
+    );
+  };
 
   // Função auxiliar para formatar a exibição da porcentagem
   const formatarPercentual = (valor: number) => {
@@ -337,6 +426,9 @@ export const TabelaHeadcount: React.FC<Props> = ({
             {dados.map((linha, index) => {
               const isTotal = linha.colaborador.toLowerCase() === "total";
               const rawIndex = index; // Maps 1:1 before total row
+              const idLinha = dadosBrutos?.[rawIndex]?.id;
+              const nomesLinha =
+                !isTotal && idLinha ? nomesPorLinhaId?.[idLinha] ?? [] : [];
 
               return (
                 <tr
@@ -350,7 +442,154 @@ export const TabelaHeadcount: React.FC<Props> = ({
                   <td
                     className={`p-2.5 pl-4 border border-gray-200 ${isTotal ? "text-[#113366] font-bold text-base" : "font-medium"}`}
                   >
-                    {linha.colaborador}
+                    <div>{linha.colaborador}</div>
+                    {nomesLinha.length > 0 && (
+                      <ul className="mt-1 space-y-0.5">
+                        {nomesLinha.map(nome => {
+                          const editando =
+                            !!nomeEmEdicao &&
+                            nomeEmEdicao.linhaId === idLinha &&
+                            nomeEmEdicao.original === nome;
+
+                          return (
+                            <li
+                              key={nome}
+                              className="group flex items-start gap-1.5 text-[11px] font-normal leading-snug text-[#526173]"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-[#ee4d2d]"
+                              />
+                              {editando ? (
+                                <input
+                                  autoFocus
+                                  value={valorEdicao}
+                                  onChange={e => setValorEdicao(e.target.value)}
+                                  onBlur={() =>
+                                    idLinha &&
+                                    salvarNomeEditado(idLinha, nomesLinha)
+                                  }
+                                  onKeyDown={e => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      if (idLinha) {
+                                        salvarNomeEditado(
+                                          idLinha,
+                                          nomesLinha
+                                        );
+                                      }
+                                    }
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      setNomeEmEdicao(null);
+                                    }
+                                  }}
+                                  aria-label={`Editar ${nome}`}
+                                  className="w-full rounded border border-[#ee4d2d] bg-white px-1 py-0.5 text-[11px] text-gray-800 focus:outline-none"
+                                />
+                              ) : (
+                                <>
+                                  <span>{nome}</span>
+                                  {podeEditarNomes && idLinha && (
+                                    <span className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setNomeEmEdicao({
+                                            linhaId: idLinha,
+                                            original: nome,
+                                          });
+                                          setValorEdicao(nome);
+                                        }}
+                                        title="Editar nome"
+                                        aria-label={`Editar ${nome}`}
+                                        className="p-0.5 text-gray-400 transition-colors hover:text-[#113366]"
+                                      >
+                                        <Pencil size={11} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          removerNome(idLinha, nomesLinha, nome)
+                                        }
+                                        title="Remover nome"
+                                        aria-label={`Remover ${nome}`}
+                                        className="p-0.5 text-gray-400 transition-colors hover:text-red-600"
+                                      >
+                                        <X size={11} />
+                                      </button>
+                                    </span>
+                                  )}
+                                </>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    {nomesLinha.length === 0 && !isTotal && !!nomesPorLinhaId && (
+                      <p className="mt-1 text-[10px] font-normal italic text-gray-400">
+                        Nenhum colaborador neste turno
+                      </p>
+                    )}
+                    {podeEditarNomes &&
+                      idLinha &&
+                      (linhaAdicionando === idLinha ? (
+                        <form
+                          onSubmit={e => {
+                            e.preventDefault();
+                            adicionarNome(idLinha, nomesLinha);
+                          }}
+                          className="mt-1 flex items-center gap-1"
+                        >
+                          <input
+                            autoFocus
+                            value={valorNovo}
+                            onChange={e => setValorNovo(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === "Escape") {
+                                e.preventDefault();
+                                setLinhaAdicionando(null);
+                                setValorNovo("");
+                              }
+                            }}
+                            placeholder="Nome do colaborador"
+                            aria-label="Nome do colaborador para adicionar"
+                            className="w-full rounded border border-gray-300 bg-white px-1.5 py-0.5 text-[11px] text-gray-800 focus:border-[#ee4d2d] focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            title="Adicionar"
+                            aria-label="Adicionar nome"
+                            className="p-0.5 text-emerald-600 transition-colors hover:text-emerald-700"
+                          >
+                            <Check size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLinhaAdicionando(null);
+                              setValorNovo("");
+                            }}
+                            title="Cancelar"
+                            aria-label="Cancelar adição"
+                            className="p-0.5 text-gray-400 transition-colors hover:text-red-600"
+                          >
+                            <X size={12} />
+                          </button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLinhaAdicionando(idLinha);
+                            setValorNovo("");
+                          }}
+                          className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#ee4d2d] hover:underline"
+                        >
+                          <Plus size={11} /> Adicionar nome
+                        </button>
+                      ))}
                   </td>
                   <td className="p-2 text-center border border-gray-200">
                     {!isTotal && editable && dadosBrutos ? (

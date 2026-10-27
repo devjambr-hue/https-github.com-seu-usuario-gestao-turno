@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import {
@@ -26,6 +26,24 @@ import TabelaHeadcount from "@/components/TabelaHeadcount";
 import { trpc } from "@/lib/trpc";
 import { gas } from "@/api/gas";
 import { isGasRuntime } from "@/lib/gasEnv";
+import {
+  carregarColaboradores,
+  type Colaborador,
+} from "@/lib/colaboradoresLocal";
+import { carregarFuncoes } from "@/lib/funcoesLocal";
+import {
+  aplicarOverrides,
+  calcularOverride,
+  carregarOverrides,
+  salvarOverrides,
+  type OverridesNomes,
+} from "@/lib/nomesPlanoLocal";
+import {
+  funcaoDaLinhaPlano,
+  funcaoDoColaborador,
+  turnoBate,
+  type FuncaoConfig,
+} from "@shared/colaboradorFuncao";
 
 // ─── Paleta de funções operacionais ─────────────────────────────────────────
 const ROLE_COLORS = [
@@ -246,6 +264,32 @@ export default function PlanoInventario() {
     return defaultHeadcountData[FALLBACK_SHIFT_CODE] ?? [];
   });
 
+  // Cadastro de colaboradores e funções são locais: nenhuma chamada de rede.
+  // Recarrega ao voltar o foco para a aba, porque a edição acontece em outra
+  // tela e o componente não é remontado ao navegar de volta.
+  const [colaboradores, setColaboradores] = useState<Colaborador[]>(() =>
+    carregarColaboradores()
+  );
+  const [funcoes, setFuncoes] = useState<FuncaoConfig[]>(() => carregarFuncoes());
+  const [overridesNomes, setOverridesNomes] = useState<OverridesNomes>(() =>
+    carregarOverrides()
+  );
+
+  useEffect(() => {
+    const recarregar = () => {
+      setColaboradores(carregarColaboradores());
+      setFuncoes(carregarFuncoes());
+      setOverridesNomes(carregarOverrides());
+    };
+    recarregar();
+    window.addEventListener("storage", recarregar);
+    window.addEventListener("focus", recarregar);
+    return () => {
+      window.removeEventListener("storage", recarregar);
+      window.removeEventListener("focus", recarregar);
+    };
+  }, []);
+
   // A escala chega do servidor de forma assíncrona, então o turno inicial só pode
   // ser resolvido depois do primeiro carregamento. Isso roda uma única vez: refetches
   // posteriores (inclusive o disparado ao salvar um horário) não podem sobrescrever a
@@ -319,6 +363,94 @@ export default function PlanoInventario() {
   const handleSalvarPlano = () => {
     toast.success("Plano de Inventário do turno salvo com sucesso!");
   };
+
+  // ─── Nomes dos colaboradores por função ───────────────────────────────────
+
+  const rotuloTurno = useMemo(
+    () =>
+      shifts.find(shift => shift.code === turnoSelecionado)?.label ??
+      turnoSelecionado,
+    [shifts, turnoSelecionado]
+  );
+
+  const colaboradoresDoTurno = useMemo(
+    () =>
+      colaboradores.filter(colaborador =>
+        turnoBate(turnoSelecionado, rotuloTurno, colaborador.turno)
+      ),
+    [colaboradores, turnoSelecionado, rotuloTurno]
+  );
+
+  /**
+   * Nomes que vêm do cadastro, por linha do quadro. É a base usada tanto para
+   * exibir quanto para calcular a diferença quando o usuário edita no plano.
+   */
+  const nomesDerivadosPorLinhaId = useMemo(() => {
+    const mapa: Record<string, string[]> = {};
+    for (const linha of dadosBrutos) {
+      if (!linha.id) continue;
+      const funcaoDaLinha = funcaoDaLinhaPlano(linha.colaborador, funcoes);
+      if (!funcaoDaLinha) continue;
+      mapa[linha.id] = colaboradoresDoTurno
+        .filter(
+          colaborador =>
+            funcaoDoColaborador(colaborador.funcao, funcoes)?.id ===
+            funcaoDaLinha.id
+        )
+        .map(colaborador => colaborador.nome)
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    }
+    return mapa;
+  }, [dadosBrutos, funcoes, colaboradoresDoTurno]);
+
+  /** Lista final exibida: cadastro + ajustes manuais do turno. */
+  const nomesPorLinhaId = useMemo(() => {
+    const mapa: Record<string, string[]> = {};
+    for (const linha of dadosBrutos) {
+      if (!linha.id) continue;
+      mapa[linha.id] = aplicarOverrides(
+        nomesDerivadosPorLinhaId[linha.id] ?? [],
+        overridesNomes[turnoSelecionado]?.[linha.id]
+      );
+    }
+    return mapa;
+  }, [dadosBrutos, nomesDerivadosPorLinhaId, overridesNomes, turnoSelecionado]);
+
+  const atualizarNomesLinha = useCallback(
+    (linhaId: string, nomes: string[]) => {
+      const derivados = nomesDerivadosPorLinhaId[linhaId] ?? [];
+      const override = calcularOverride(derivados, nomes);
+
+      setOverridesNomes(anterior => {
+        const porLinha = { ...(anterior[turnoSelecionado] ?? {}) };
+        if (!override.adicionados.length && !override.removidos.length) {
+          delete porLinha[linhaId];
+        } else {
+          porLinha[linhaId] = override;
+        }
+        const proximo: OverridesNomes = {
+          ...anterior,
+          [turnoSelecionado]: porLinha,
+        };
+        salvarOverrides(proximo);
+        return proximo;
+      });
+    },
+    [nomesDerivadosPorLinhaId, turnoSelecionado]
+  );
+
+  /** Nomes do turno que não caem em nenhuma linha do quadro. */
+  const colaboradoresForaDoPlano = useMemo(() => {
+    const funcoesCobertas = new Set(
+      dadosBrutos
+        .map(linha => funcaoDaLinhaPlano(linha.colaborador, funcoes)?.id)
+        .filter((id): id is string => !!id)
+    );
+    return colaboradoresDoTurno.filter(colaborador => {
+      const funcao = funcaoDoColaborador(colaborador.funcao, funcoes);
+      return !funcao || !funcoesCobertas.has(funcao.id);
+    });
+  }, [colaboradoresDoTurno, dadosBrutos, funcoes]);
 
   return (
     <main className="page-shell max-w-[1400px] mx-auto px-4 sm:px-8 py-8">
@@ -522,7 +654,19 @@ export default function PlanoInventario() {
             onUpdateRaw={setDadosBrutos}
             onReset={handleReset}
             editable={true}
+            nomesPorLinhaId={nomesPorLinhaId}
+            onNomesChange={atualizarNomesLinha}
           />
+          {colaboradoresForaDoPlano.length > 0 && (
+            <p className="mt-2 text-[11px] text-gray-500">
+              <span className="font-semibold text-gray-600">
+                Fora das funções do plano:
+              </span>{" "}
+              {colaboradoresForaDoPlano
+                .map(colaborador => colaborador.nome)
+                .join(", ")}
+            </p>
+          )}
         </div>
 
         {/* Capacidade Operacional & Metas (4 colunas) */}

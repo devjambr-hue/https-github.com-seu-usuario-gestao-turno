@@ -49,6 +49,14 @@ export const managementItems: readonly ManagementNode[] = [
           "Organize o calendário de inventários, prioridades e responsáveis por cada ciclo.",
       },
       {
+        label: "COLABORADORES",
+        path: "/gestao/turnos/colaboradores",
+        title: "Colaboradores",
+        code: "COLAB",
+        description:
+          "Cadastro de colaboradores do setor de inventário (nome, colaborador, e-mail, código de alocação, função e turno).",
+      },
+      {
         label: "PASSAGEM DE TURNO",
         path: "/gestao/turnos/passagem-turno",
         title: "Passagem de Turno",
