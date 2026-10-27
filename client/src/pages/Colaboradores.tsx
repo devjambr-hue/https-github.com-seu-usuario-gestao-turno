@@ -375,13 +375,20 @@ export default function Colaboradores() {
           </div>
           <div
             className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
-              origem === "supabase"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-amber-200 bg-amber-50 text-amber-800"
+              carregando && origem === "local"
+                ? "border-slate-200 bg-slate-50 text-slate-600"
+                : origem === "supabase"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-amber-200 bg-amber-50 text-amber-800"
             }`}
           >
             <span className="inline-flex items-center gap-2">
-              {origem === "supabase" ? (
+              {carregando && origem === "local" ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  Conectando ao Supabase…
+                </>
+              ) : origem === "supabase" ? (
                 <>
                   <Cloud className="h-4 w-4" />
                   Sincronizado com o Supabase — o cadastro vale para todos os

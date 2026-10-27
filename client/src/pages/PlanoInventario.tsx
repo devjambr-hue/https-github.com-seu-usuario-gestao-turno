@@ -276,14 +276,17 @@ export default function PlanoInventario() {
   );
   const [origemNomes, setOrigemNomes] = useState<OrigemInventario>("local");
   const [erroNomes, setErroNomes] = useState<string | undefined>();
+  const [carregandoNomes, setCarregandoNomes] = useState(true);
 
   const sincronizarInventario = useCallback(async () => {
+    setCarregandoNomes(true);
     const dados = await carregarDadosInventario();
     setColaboradores(dados.colaboradores);
     setFuncoes(dados.funcoes);
     setOverridesNomes(dados.overrides);
     setOrigemNomes(dados.origem);
     setErroNomes(dados.erro);
+    setCarregandoNomes(false);
   }, []);
 
   useEffect(() => {
@@ -679,11 +682,13 @@ export default function PlanoInventario() {
             </p>
           )}
           <p className="mt-1 text-[10px] text-gray-400">
-            {origemNomes === "supabase"
-              ? "Nomes e funções sincronizados com o Supabase."
-              : `Nomes e funções salvos apenas neste navegador${
-                  erroNomes ? ` — ${erroNomes}` : ""
-                }.`}
+            {carregandoNomes && origemNomes === "local"
+              ? "Conectando ao Supabase…"
+              : origemNomes === "supabase"
+                ? "Nomes e funções sincronizados com o Supabase."
+                : `Nomes e funções salvos apenas neste navegador${
+                    erroNomes ? ` — ${erroNomes}` : ""
+                  }.`}
           </p>
         </div>
 
