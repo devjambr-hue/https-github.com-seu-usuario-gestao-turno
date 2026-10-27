@@ -4,10 +4,12 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type {
   ActionPlan5W2H,
+  ActionPlanGroup,
   ActionStatus,
   CardExecucao,
   DadosExecucao,
@@ -18,6 +20,7 @@ import {
   PREFIXO_DUPLICADO,
 } from "@shared/planoAcao";
 import { usePlanoAcao } from "@/contexts/PlanoAcaoContext";
+import { supabase, isSupabaseEnabled, getOwnerEmail } from "@/lib/supabase";
 
 /**
  * Estado de execução do Kanban.
@@ -139,15 +142,66 @@ export const ExecucaoProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   // Só a leitura. `changeRowField` e `addRow` não são usados aqui de propósito.
   const { groups, moveRowToStatus } = usePlanoAcao();
-  const [estado, setEstado] = useState<ExecucaoState>(carregar);
+  const [estado, setEstado] = useState<ExecucaoState>(ESTADO_VAZIO);
+  const [loaded, setLoaded] = useState(!isSupabaseEnabled);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialized = useRef(false);
+
+  // Carrega inicial do localStorage ou Supabase
+  useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+    if (!supabase) {
+      setEstado(carregar());
+      setLoaded(true);
+      return;
+    }
+    const owner = getOwnerEmail();
+    supabase!
+      .from("user_state")
+      .select("execucao")
+      .eq("owner_email", owner)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data?.execucao) {
+          const dados: unknown = data.execucao;
+          if (dados && typeof dados === "object") {
+            const e = dados as Partial<ExecucaoState>;
+            setEstado({
+              dadosPorCard: e.dadosPorCard ?? {},
+              duplicados: Array.isArray(e.duplicados) ? e.duplicados : [],
+            });
+          }
+        } else {
+          setEstado(carregar());
+        }
+        setLoaded(true);
+      });
+  }, []);
 
   useEffect(() => {
+    if (!loaded) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
     } catch {
-      // Modo privado / cota cheia: o quadro segue funcionando, só não persiste.
+      // Modo privado / cota cheia
     }
-  }, [estado]);
+    if (!supabase) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const owner = getOwnerEmail();
+      supabase!
+        .from("user_state")
+        .upsert(
+          { owner_email: owner, execucao: estado, updated_at: new Date().toISOString() },
+          { onConflict: "owner_email" }
+        )
+        .then(() => {});
+    }, 800);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [estado, loaded]);
 
   /**
    * Cards da matriz. O `row` é a linha viva, por isso o card reflete a tabela
@@ -155,8 +209,8 @@ export const ExecucaoProvider: React.FC<{ children: React.ReactNode }> = ({
    */
   const cardsDaMatriz = useMemo<CardExecucao[]>(
     () =>
-      groups.flatMap((group, groupIndex) =>
-        group.rows.map(row => ({
+      groups.flatMap((group: ActionPlanGroup, groupIndex: number) =>
+        group.rows.map((row: ActionPlan5W2H) => ({
           id: `${group.id}:${row.id}`,
           groupId: group.id,
           groupName: group.name.trim() || `Plano de Ação ${groupIndex + 1}`,
@@ -176,7 +230,7 @@ export const ExecucaoProvider: React.FC<{ children: React.ReactNode }> = ({
    */
   useEffect(() => {
     const validos = new Set(
-      groups.flatMap(group => group.rows.map(row => `${group.id}:${row.id}`))
+      groups.flatMap((group: ActionPlanGroup) => group.rows.map((row: ActionPlan5W2H) => `${group.id}:${row.id}`))
     );
     setEstado(prev => {
       const orfaos = Object.keys(prev.dadosPorCard).filter(

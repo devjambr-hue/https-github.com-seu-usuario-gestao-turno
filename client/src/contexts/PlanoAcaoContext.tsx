@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { ActionPlan5W2H, ActionPlanGroup, ActionStatus } from "@shared/planoAcao";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ActionPlanGroup, ActionPlan5W2H, ActionStatus } from "@shared/planoAcao";
 import { normalizarStatus } from "@shared/planoAcao";
 import { GRUPOS_INICIAIS, criarBloco, criarLinha } from "@/pages/planoAcaoDefaults";
+import { supabase, isSupabaseEnabled, getOwnerEmail } from "@/lib/supabase";
 
 const STORAGE_KEY = "smart-inventory-plano-acao-v1";
 
@@ -48,14 +49,53 @@ function carregarGrupos(): ActionPlanGroup[] {
 
 export const PlanoAcaoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [groups, setGroups] = useState<ActionPlanGroup[]>(carregarGrupos);
+  const [loaded, setLoaded] = useState(!isSupabaseEnabled);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Carrega do Supabase ao montar (se habilitado)
+  useEffect(() => {
+    if (!supabase) {
+      setLoaded(true);
+      return;
+    }
+    const owner = getOwnerEmail();
+    supabase!
+      .from("user_state")
+      .select("plano_acao")
+      .eq("owner_email", owner)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data?.plano_acao) {
+          const dados: unknown = data.plano_acao;
+          if (Array.isArray(dados)) setGroups(dados as ActionPlanGroup[]);
+        }
+        setLoaded(true);
+      });
+  }, []);
+
+  // Persiste no localStorage + Supabase (debounced)
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
     } catch {
-      // Modo privado / cota cheia: a página segue funcionando, só não persiste.
+      // Modo privado / cota cheia
     }
-  }, [groups]);
+    if (!supabase || !loaded) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const owner = getOwnerEmail();
+      supabase!
+        .from("user_state")
+        .upsert(
+          { owner_email: owner, plano_acao: groups, updated_at: new Date().toISOString() },
+          { onConflict: "owner_email" }
+        )
+        .then(() => {});
+    }, 800);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [groups, loaded]);
 
   const addGroup = useCallback(() => {
     setGroups((prev) => [...prev, criarBloco()]);

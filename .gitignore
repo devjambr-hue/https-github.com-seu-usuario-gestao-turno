@@ -115,3 +115,6 @@ local/uploads/
 
 # Config local do ambiente (não versionar)
 .project-config.json
+
+.vercel
+.netlify
