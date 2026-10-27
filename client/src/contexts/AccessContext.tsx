@@ -26,6 +26,7 @@ import {
   type Perfil,
 } from "@shared/permissions";
 import { managementItems, type ManagementNode } from "@shared/management";
+import { limparChaveDaUrl } from "@/lib/apiKey";
 
 /**
  * Identificação e permissões na ponta do cliente.
@@ -117,6 +118,12 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
 
   const papel = identidade ? papelDoEmail(identidade, config) : null;
   const perfisDisponiveis = papel ? perfisPermitidos(papel) : [];
+
+  // Chave da URL some da barra de endereços assim que a pessoa já está
+  // identificada — inclusive quando abre um link com chave estando logada.
+  useEffect(() => {
+    if (identidade) limparChaveDaUrl();
+  }, [identidade]);
 
   // Identificação antiga que não passa mais na porta (domínio trocou ou o
   // e-mail saiu das listas): apaga e devolve a pessoa à tela de entrada

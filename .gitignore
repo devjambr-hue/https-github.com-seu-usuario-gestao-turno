@@ -116,5 +116,8 @@ local/uploads/
 # Config local do ambiente (não versionar)
 .project-config.json
 
+# Cache/link local da CLI do Supabase (contém metadados da máquina)
+supabase/.temp/
+
 .vercel
 .netlify
