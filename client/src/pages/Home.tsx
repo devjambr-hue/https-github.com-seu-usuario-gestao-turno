@@ -20,6 +20,8 @@ interface BotaoGrade {
   link: string;
   cor: string;
   alarme: boolean;
+  alarmeHorario: string;
+  alarmeDisparadoEm: string;
 }
 
 function padrao(): BotaoGrade[] {
@@ -28,6 +30,8 @@ function padrao(): BotaoGrade[] {
     link: "",
     cor: "",
     alarme: false,
+    alarmeHorario: "",
+    alarmeDisparadoEm: "",
   }));
 }
 
@@ -50,6 +54,14 @@ function carregar(): BotaoGrade[] {
             typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
           cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
           alarme: item.alarme === true,
+          alarmeHorario:
+            typeof item.alarmeHorario === "string"
+              ? item.alarmeHorario.trim().slice(0, 5)
+              : "",
+          alarmeDisparadoEm:
+            typeof item.alarmeDisparadoEm === "string"
+              ? item.alarmeDisparadoEm.trim().slice(0, 10)
+              : "",
         };
       }
     }
@@ -103,19 +115,30 @@ export default function Home() {
   const [formLink, setFormLink] = useState("");
   const [formCor, setFormCor] = useState("");
   const [formAlarme, setFormAlarme] = useState(false);
+  const [formAlarmeHorario, setFormAlarmeHorario] = useState("");
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
 
+  const itensRef = useRef(itens);
+  itensRef.current = itens;
   const arrastando = useRef<number | null>(null);
   const houveArrasto = useRef(false);
 
   useEffect(() => {
     salvar(itens);
-    // mostra pop-up para alarmes ativos ainda não dispensados
+    // mostra pop-up para alarmes ativos ainda não dispensados, respeitando o horário
     if (popupAlarme === null) {
-      const idx = itens.findIndex(
-        (item, i) => item.alarme && !dispensados.has(i)
-      );
+      const agora = new Date();
+      const agoraMin = agora.getHours() * 60 + agora.getMinutes();
+      const idx = itens.findIndex((item, i) => {
+        if (!item.alarme || dispensados.has(i)) return false;
+        if (item.alarmeHorario) {
+          const partes = item.alarmeHorario.split(":");
+          const alvo = Number(partes[0]) * 60 + Number(partes[1] || 0);
+          if (agoraMin < alvo) return false;
+        }
+        return true;
+      });
       if (idx !== -1) setPopupAlarme(idx);
     } else if (
       popupAlarme >= itens.length ||
@@ -125,12 +148,43 @@ export default function Home() {
     }
   }, [itens, popupAlarme, dispensados]);
 
+  useEffect(() => {
+    const verificar = () => {
+      const lista = itensRef.current;
+      const agora = new Date();
+      const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+      const agoraMin = agora.getHours() * 60 + agora.getMinutes();
+      for (let i = 0; i < lista.length; i++) {
+        const item = lista[i];
+        if (!item.alarme || dispensados.has(i)) continue;
+        if (item.alarmeDisparadoEm === hoje) continue;
+        let alvoMin: number | null = null;
+        if (item.alarmeHorario) {
+          const partes = item.alarmeHorario.split(":");
+          alvoMin = Number(partes[0]) * 60 + Number(partes[1] || 0);
+        }
+        if (alvoMin !== null && agoraMin < alvoMin) continue;
+        setItens(prev => {
+          const copia = [...prev];
+          if (copia[i]) copia[i] = { ...copia[i], alarmeDisparadoEm: hoje };
+          return copia;
+        });
+        setPopupAlarme(i);
+        break;
+      }
+    };
+    const id = window.setInterval(verificar, 30000);
+    verificar();
+    return () => window.clearInterval(id);
+  }, [dispensados]);
+
   function abrirEdicao(indice: number) {
     setEditando(indice);
     setFormNome(itens[indice].nome);
     setFormLink(itens[indice].link);
     setFormCor(itens[indice].cor);
     setFormAlarme(itens[indice].alarme);
+    setFormAlarmeHorario(itens[indice].alarmeHorario);
   }
 
   function fecharEdicao() {
@@ -139,6 +193,7 @@ export default function Home() {
     setFormLink("");
     setFormCor("");
     setFormAlarme(false);
+    setFormAlarmeHorario("");
   }
 
   function excluir(indice: number) {
@@ -177,9 +232,22 @@ export default function Home() {
     if (editando === null) return;
     const nome = formNome.trim().slice(0, 40) || `Botão ${editando + 1}`;
     const link = formLink.trim().slice(0, 500);
+    const horario = formAlarme ? formAlarmeHorario.trim().slice(0, 5) : "";
+    const horarioMudou = horario !== itens[editando].alarmeHorario;
+    const alarmeMudou = formAlarme !== itens[editando].alarme;
     setItens(prev => {
       const copia = [...prev];
-      copia[editando] = { nome, link, cor: formCor, alarme: formAlarme };
+      copia[editando] = {
+        nome,
+        link,
+        cor: formCor,
+        alarme: formAlarme,
+        alarmeHorario: horario,
+        alarmeDisparadoEm:
+          !formAlarme || horarioMudou || alarmeMudou
+            ? ""
+            : itens[editando].alarmeDisparadoEm,
+      };
       return copia;
     });
     if (formAlarme) {
@@ -188,7 +256,15 @@ export default function Home() {
         n.delete(editando);
         return n;
       });
-      setPopupAlarme(editando);
+      const agora = new Date();
+      const agoraMin = agora.getHours() * 60 + agora.getMinutes();
+      let passou = true;
+      if (horario) {
+        const partes = horario.split(":");
+        const alvo = Number(partes[0]) * 60 + Number(partes[1] || 0);
+        passou = agoraMin >= alvo;
+      }
+      if (passou) setPopupAlarme(editando);
     }
     fecharEdicao();
     toast.success("Botão atualizado.");
@@ -327,6 +403,22 @@ export default function Home() {
                       Alarme (abre pop-up vermelho central)
                     </label>
                   </div>
+                  {formAlarme && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold text-gray-500">
+                        Horário:
+                      </span>
+                      <input
+                        type="time"
+                        value={formAlarmeHorario}
+                        onChange={e => setFormAlarmeHorario(e.target.value)}
+                        className="text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
+                      />
+                      <span className="text-[9px] text-gray-400">
+                        (vazio = imediato)
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -412,7 +504,7 @@ export default function Home() {
             onClick={() => {
               setItens(prev => [
                 ...prev,
-                { nome: `Botão ${prev.length + 1}`, link: "", cor: "", alarme: false },
+                { nome: `Botão ${prev.length + 1}`, link: "", cor: "", alarme: false, alarmeHorario: "", alarmeDisparadoEm: "" },
               ]);
             }}
             className="h-24 flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#edf0f4] text-gray-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d]/40 transition-colors"
