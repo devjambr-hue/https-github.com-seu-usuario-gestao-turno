@@ -5,6 +5,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import PlanoInventario from "./pages/PlanoInventario";
+import Home from "./pages/Home";
 import PlanoAcao from "./pages/PlanoAcao";
 import PlanoExecucao from "./pages/PlanoExecucao";
 import PassagemTurno from "./pages/PassagemTurno";
@@ -25,8 +26,9 @@ import Sobre from "./pages/Sobre";
 function Router() {
   return (
     <Switch>
-      {/* O Plano de Inventário é a tela de entrada do módulo. */}
-      <Route path={"/"} component={PlanoInventario} />
+      {/* Home é a tela de entrada; o Plano de Inventário segue acessível
+          pelas rotas dedicadas abaixo. */}
+      <Route path={"/"} component={Home} />
       <Route path={"/gestao/turnos"} component={PlanoInventario} />
       <Route
         path={"/gestao/turnos/plano-inventario"}

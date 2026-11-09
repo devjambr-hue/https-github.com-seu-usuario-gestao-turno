@@ -131,7 +131,7 @@ export function catalogoAcessos(): LinhaAcesso[] {
   if (cacheCatalogo) return cacheCatalogo;
   const linhas: LinhaAcesso[] = [];
   percorreArvore(managementItems, 0, linhas);
-  linhas.push({ path: "/", label: "SKU HUNTER", profundidade: 0 });
+  linhas.push({ path: "/", label: "HOME", profundidade: 0 });
   linhas.push({
     path: CAMINHO_LOGS,
     label: "LOGS DE USUÁRIO",

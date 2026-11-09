@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleHelp,
   History,
+  Home,
   LogOut,
   Menu,
   Search,
@@ -75,8 +76,9 @@ const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
  * barras leem daqui — se algum item voltar a abrir a navegação, entra nesta
  * lista e aparece nas duas de uma vez.
  */
-const navBarraAbertura: { label: string; icon: typeof Boxes; path: string }[] =
-  [];
+const navBarraAbertura: { label: string; icon: typeof Boxes; path: string }[] = [
+  { label: "HOME", icon: Home, path: "/" },
+];
 
 /**
  * O que existe dentro do menu TOOLS.
@@ -165,7 +167,7 @@ function eRotaAtiva(currentPath: string, path: string): boolean {
 }
 
 function getActiveLabel(currentPath: string): string {
-  if (currentPath === "/") return "PLANO DE INVENTÁRIO";
+  if (currentPath === "/") return "HOME";
   if (currentPath === "/sobre") return "SOBRE";
   if (currentPath === CAMINHO_LOGS) return "LOGS DE USUÁRIO";
   return findManagementPage(currentPath)?.label ?? "GESTÃO";
