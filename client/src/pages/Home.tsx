@@ -109,6 +109,20 @@ export default function Home() {
 
   return (
     <main className="page-shell max-w-[1400px] mx-auto px-4 sm:px-8 py-8">
+      <div className="welcome-row flex flex-wrap justify-between items-end gap-6 mb-8">
+        <div>
+          <div className="eyebrow flex items-center gap-2 text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+            <span className="eyebrow-dot w-2 h-2 rounded-full bg-[#ee4d2d]" />
+            Centro de controle{" "}
+            <span className="eyebrow-separator text-gray-300">/</span> HOME
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#113366] tracking-tight">
+            Controle de Turno
+            <span className="heading-dot text-[#ee4d2d]">.</span>
+          </h1>
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {itens.map((item, indice) => {
           const emEdicao = editando === indice;
