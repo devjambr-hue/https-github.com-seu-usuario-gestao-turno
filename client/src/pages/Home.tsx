@@ -13,7 +13,8 @@ import { toast } from "sonner";
 const STORAGE_KEY = "home-grade-botoes-v1";
 const COLUNAS = 6;
 const LINHAS = 5;
-const TOTAL = COLUNAS * LINHAS;
+const BOTOES_INICIAIS = COLUNAS * LINHAS;
+const MAX_BOTOES = 120;
 
 interface BotaoGrade {
   nome: string;
@@ -28,7 +29,7 @@ interface BotaoGrade {
 }
 
 function padrao(): BotaoGrade[] {
-  return Array.from({ length: TOTAL }, (_, i) => ({
+  return Array.from({ length: BOTOES_INICIAIS }, (_, i) => ({
     nome: `Botão ${i + 1}`,
     link: "",
     cor: "",
@@ -48,7 +49,7 @@ function carregar(): BotaoGrade[] {
     const dados = JSON.parse(bruto);
     if (!Array.isArray(dados)) return padrao();
     const lista = dados
-      .slice(0, TOTAL)
+      .slice(0, MAX_BOTOES)
       .map((item, i) => {
         if (!item || typeof item !== "object") return null;
         return {
@@ -154,6 +155,7 @@ export default function Home() {
   const [novoItemChecklist, setNovoItemChecklist] = useState("");
   const [popupChecklist, setPopupChecklist] = useState<number | null>(null);
   const [novoItemPopup, setNovoItemPopup] = useState("");
+  const [qtdCriar, setQtdCriar] = useState(5);
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
 
@@ -270,6 +272,29 @@ export default function Home() {
     setItens(prev => prev.filter((_, i) => i !== indice));
     if (editando === indice) fecharEdicao();
     toast.success("Botão excluído.");
+  }
+
+  function criarVarios(quantidade: number) {
+    const q = Math.max(1, Math.min(quantidade, MAX_BOTOES - itens.length));
+    if (q <= 0) {
+      toast("Limite de botões atingido.");
+      return;
+    }
+    setItens(prev => {
+      const novos = Array.from({ length: q }, (_, i) => ({
+        nome: `Botão ${prev.length + i + 1}`,
+        link: "",
+        cor: "",
+        alarme: false,
+        alarmeHorario: "",
+        alarmeDias: [0, 1, 2, 3, 4, 5, 6],
+        alarmeDisparadoEm: "",
+        checklist: false,
+        checklistItens: [],
+      }));
+      return [...prev, ...novos];
+    });
+    toast.success(`${q} botão(ões) criado(s).`);
   }
 
   function fecharPopup() {
@@ -463,6 +488,23 @@ export default function Home() {
         <p className="text-[11px] text-gray-400 max-w-xs text-right">
           Arraste os botões para reordenar. Clique no lápis para editar.
         </p>
+        <div className="flex items-center gap-2">
+          <input
+            type="number"
+            min={1}
+            max={MAX_BOTOES - itens.length}
+            value={qtdCriar}
+            onChange={e => setQtdCriar(Number(e.target.value) || 1)}
+            className="w-16 text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => criarVarios(qtdCriar)}
+            className="px-3 py-1.5 text-xs font-bold text-white bg-[#113366] rounded-md hover:bg-[#0d2a52]"
+          >
+            Criar botões
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
@@ -536,7 +578,7 @@ export default function Home() {
             </div>
           );
         })}
-        {itens.length < TOTAL && (
+        {itens.length < MAX_BOTOES && (
           <button
             type="button"
             onClick={() => {
