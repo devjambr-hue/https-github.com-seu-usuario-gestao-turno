@@ -41,31 +41,32 @@ function carregar(): BotaoGrade[] {
     if (!bruto) return padrao();
     const dados = JSON.parse(bruto);
     if (!Array.isArray(dados)) return padrao();
-    const resultado: BotaoGrade[] = padrao();
-    for (let i = 0; i < TOTAL; i++) {
-      const item = dados[i];
-      if (item && typeof item === "object") {
-        resultado[i] = {
+    const lista = dados
+      .slice(0, TOTAL)
+      .map((item, i) => {
+        if (!item || typeof item !== "object") return null;
+        return {
           nome:
             typeof item.nome === "string" && item.nome.trim()
               ? item.nome.trim().slice(0, 40)
-              : resultado[i].nome,
+              : `Botão ${i + 1}`,
           link:
             typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
           cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
           alarme: item.alarme === true,
           alarmeHorario:
-            typeof item.alarmeHorario === "string"
-              ? item.alarmeHorario.trim().slice(0, 5)
+            typeof item.alarmeHorario === "string" &&
+            /^\d{2}:\d{2}$/.test(item.alarmeHorario.trim())
+              ? item.alarmeHorario.trim()
               : "",
           alarmeDisparadoEm:
             typeof item.alarmeDisparadoEm === "string"
               ? item.alarmeDisparadoEm.trim().slice(0, 10)
               : "",
-        };
-      }
-    }
-    return resultado;
+        } as BotaoGrade;
+      })
+      .filter((x): x is BotaoGrade => x !== null);
+    return lista.length ? lista : padrao();
   } catch {
     return padrao();
   }
@@ -132,7 +133,7 @@ export default function Home() {
       const agoraMin = agora.getHours() * 60 + agora.getMinutes();
       const idx = itens.findIndex((item, i) => {
         if (!item.alarme || dispensados.has(i)) return false;
-        if (item.alarmeHorario) {
+        if (item.alarmeHorario && /^\d{2}:\d{2}$/.test(item.alarmeHorario)) {
           const partes = item.alarmeHorario.split(":");
           const alvo = Number(partes[0]) * 60 + Number(partes[1] || 0);
           if (agoraMin < alvo) return false;
@@ -159,7 +160,7 @@ export default function Home() {
         if (!item.alarme || dispensados.has(i)) continue;
         if (item.alarmeDisparadoEm === hoje) continue;
         let alvoMin: number | null = null;
-        if (item.alarmeHorario) {
+        if (item.alarmeHorario && /^\d{2}:\d{2}$/.test(item.alarmeHorario)) {
           const partes = item.alarmeHorario.split(":");
           alvoMin = Number(partes[0]) * 60 + Number(partes[1] || 0);
         }
@@ -232,7 +233,11 @@ export default function Home() {
     if (editando === null) return;
     const nome = formNome.trim().slice(0, 40) || `Botão ${editando + 1}`;
     const link = formLink.trim().slice(0, 500);
-    const horario = formAlarme ? formAlarmeHorario.trim().slice(0, 5) : "";
+    const horario = formAlarme
+      ? /^\d{2}:\d{2}$/.test(formAlarmeHorario.trim())
+        ? formAlarmeHorario.trim()
+        : ""
+      : "";
     const horarioMudou = horario !== itens[editando].alarmeHorario;
     const alarmeMudou = formAlarme !== itens[editando].alarme;
     setItens(prev => {
@@ -306,7 +311,7 @@ export default function Home() {
     // mantém a flag até o clique ser descartado
     window.setTimeout(() => {
       houveArrasto.current = false;
-    }, 0);
+    }, 100);
   }
 
   return (
@@ -450,6 +455,11 @@ export default function Home() {
                   className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors"
                   style={{ background: fundo, color: texto }}
                 >
+                  {item.alarme && (
+                    <span className="text-[9px] font-bold opacity-80">
+                      🔔 {item.alarmeHorario || "agora"}
+                    </span>
+                  )}
                   <span className="text-xs font-bold leading-tight">
                     {item.nome}
                   </span>
