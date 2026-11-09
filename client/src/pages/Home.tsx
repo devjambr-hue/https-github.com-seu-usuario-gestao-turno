@@ -19,6 +19,7 @@ interface BotaoGrade {
   nome: string;
   link: string;
   cor: string;
+  alarme: boolean;
 }
 
 function padrao(): BotaoGrade[] {
@@ -26,6 +27,7 @@ function padrao(): BotaoGrade[] {
     nome: `Botão ${i + 1}`,
     link: "",
     cor: "",
+    alarme: false,
   }));
 }
 
@@ -47,6 +49,7 @@ function carregar(): BotaoGrade[] {
           link:
             typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
           cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
+          alarme: item.alarme === true,
         };
       }
     }
@@ -99,19 +102,35 @@ export default function Home() {
   const [formNome, setFormNome] = useState("");
   const [formLink, setFormLink] = useState("");
   const [formCor, setFormCor] = useState("");
+  const [formAlarme, setFormAlarme] = useState(false);
+  const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
+  const [dispensados, setDispensados] = useState<Set<number>>(new Set());
 
   const arrastando = useRef<number | null>(null);
   const houveArrasto = useRef(false);
 
   useEffect(() => {
     salvar(itens);
-  }, [itens]);
+    // mostra pop-up para alarmes ativos ainda não dispensados
+    if (popupAlarme === null) {
+      const idx = itens.findIndex(
+        (item, i) => item.alarme && !dispensados.has(i)
+      );
+      if (idx !== -1) setPopupAlarme(idx);
+    } else if (
+      popupAlarme >= itens.length ||
+      !itens[popupAlarme]?.alarme
+    ) {
+      setPopupAlarme(null);
+    }
+  }, [itens, popupAlarme, dispensados]);
 
   function abrirEdicao(indice: number) {
     setEditando(indice);
     setFormNome(itens[indice].nome);
     setFormLink(itens[indice].link);
     setFormCor(itens[indice].cor);
+    setFormAlarme(itens[indice].alarme);
   }
 
   function fecharEdicao() {
@@ -119,6 +138,7 @@ export default function Home() {
     setFormNome("");
     setFormLink("");
     setFormCor("");
+    setFormAlarme(false);
   }
 
   function excluir(indice: number) {
@@ -128,15 +148,48 @@ export default function Home() {
     toast.success("Botão excluído.");
   }
 
+  function fecharPopup() {
+    if (popupAlarme !== null) {
+      setDispensados(prev => {
+        const n = new Set(prev);
+        n.add(popupAlarme);
+        return n;
+      });
+    }
+    setPopupAlarme(null);
+  }
+
+  function desativarAlarme(indice: number) {
+    setItens(prev => {
+      const copia = [...prev];
+      if (copia[indice]) copia[indice] = { ...copia[indice], alarme: false };
+      return copia;
+    });
+    setPopupAlarme(null);
+    setDispensados(prev => {
+      const n = new Set(prev);
+      n.add(indice);
+      return n;
+    });
+  }
+
   function confirmarEdicao() {
     if (editando === null) return;
     const nome = formNome.trim().slice(0, 40) || `Botão ${editando + 1}`;
     const link = formLink.trim().slice(0, 500);
     setItens(prev => {
       const copia = [...prev];
-      copia[editando] = { nome, link, cor: formCor };
+      copia[editando] = { nome, link, cor: formCor, alarme: formAlarme };
       return copia;
     });
+    if (formAlarme) {
+      setDispensados(prev => {
+        const n = new Set(prev);
+        n.delete(editando);
+        return n;
+      });
+      setPopupAlarme(editando);
+    }
     fecharEdicao();
     toast.success("Botão atualizado.");
   }
@@ -260,6 +313,21 @@ export default function Home() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id={`alarme-${editando}`}
+                      checked={formAlarme}
+                      onChange={e => setFormAlarme(e.target.checked)}
+                      className="w-4 h-4 accent-red-600"
+                    />
+                    <label
+                      htmlFor={`alarme-${editando}`}
+                      className="text-[10px] font-bold text-gray-500"
+                    >
+                      Alarme (abre pop-up vermelho central)
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={confirmarEdicao}
@@ -344,7 +412,7 @@ export default function Home() {
             onClick={() => {
               setItens(prev => [
                 ...prev,
-                { nome: `Botão ${prev.length + 1}`, link: "", cor: "" },
+                { nome: `Botão ${prev.length + 1}`, link: "", cor: "", alarme: false },
               ]);
             }}
             className="h-24 flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#edf0f4] text-gray-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d]/40 transition-colors"
@@ -358,6 +426,58 @@ export default function Home() {
         Arraste os botões para reordenar. Clique no lápis para editar nome,
         link e cor.
       </p>
+
+      {popupAlarme !== null && itens[popupAlarme] && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-red-600 text-white shadow-2xl p-6 animate-pulse">
+            <div className="text-center">
+              <div className="text-4xl mb-2">⚠</div>
+              <h2 className="text-xl font-extrabold mb-1">ALERTA</h2>
+              <p className="text-sm opacity-90 mb-4">
+                {itens[popupAlarme].nome}
+              </p>
+              {itens[popupAlarme].link && (
+                <p className="text-xs opacity-75 mb-4 break-all">
+                  {itens[popupAlarme].link}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              {itens[popupAlarme].link && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const link = itens[popupAlarme!].link;
+                    fecharPopup();
+                    if (/^https?:\/\//i.test(link)) {
+                      window.open(link, "_blank", "noopener,noreferrer");
+                    } else {
+                      navigate(link);
+                    }
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold bg-white text-red-600 rounded-md hover:bg-red-50"
+                >
+                  Ir para o botão
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => desativarAlarme(popupAlarme)}
+                className="px-3 py-1.5 text-xs font-bold bg-red-800 text-white rounded-md hover:bg-red-900"
+              >
+                Desativar alarme
+              </button>
+              <button
+                type="button"
+                onClick={fecharPopup}
+                className="px-3 py-1.5 text-xs font-bold bg-transparent border border-white/40 text-white rounded-md hover:bg-white/10"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
