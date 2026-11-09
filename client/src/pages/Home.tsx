@@ -3,7 +3,9 @@ import { useLocation } from "wouter";
 import {
   Edit2,
   GripVertical,
+  Plus,
   Save,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -117,6 +119,13 @@ export default function Home() {
     setFormNome("");
     setFormLink("");
     setFormCor("");
+  }
+
+  function excluir(indice: number) {
+    if (!window.confirm("Excluir este botão?")) return;
+    setItens(prev => prev.filter((_, i) => i !== indice));
+    if (editando === indice) fecharEdicao();
+    toast.success("Botão excluído.");
   }
 
   function confirmarEdicao() {
@@ -265,6 +274,13 @@ export default function Home() {
                     >
                       <X size={11} /> Cancelar
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => excluir(editando as number)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold text-white bg-red-500 rounded-md hover:bg-red-600"
+                    >
+                      <Trash2 size={11} /> Excluir
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -299,6 +315,17 @@ export default function Home() {
                     type="button"
                     onClick={e => {
                       e.stopPropagation();
+                      excluir(indice);
+                    }}
+                    aria-label={`Excluir ${item.nome}`}
+                    className="absolute bottom-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
                       abrirEdicao(indice);
                     }}
                     aria-label={`Editar ${item.nome}`}
@@ -311,6 +338,21 @@ export default function Home() {
             </div>
           );
         })}
+        {itens.length < TOTAL && (
+          <button
+            type="button"
+            onClick={() => {
+              setItens(prev => [
+                ...prev,
+                { nome: `Botão ${prev.length + 1}`, link: "", cor: "" },
+              ]);
+            }}
+            className="h-24 flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#edf0f4] text-gray-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d]/40 transition-colors"
+          >
+            <Plus size={20} />
+            <span className="text-[10px] font-bold">Adicionar</span>
+          </button>
+        )}
       </div>
       <p className="mt-4 text-[11px] text-gray-400">
         Arraste os botões para reordenar. Clique no lápis para editar nome,
