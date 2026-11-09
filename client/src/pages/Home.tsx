@@ -27,7 +27,7 @@ interface BotaoGrade {
   checklist: boolean;
   checklistItens: { texto: string; feito: boolean }[];
   trilha: boolean;
-  trilhaItens: { texto: string; feito: boolean }[];
+  trilhaItens: { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }[];
 }
 
 function padrao(): BotaoGrade[] {
@@ -98,18 +98,17 @@ function carregar(): BotaoGrade[] {
           trilha: item.trilha === true,
           trilhaItens: Array.isArray(item.trilhaItens)
             ? item.trilhaItens
-                .filter(
-                  (x: unknown): x is { texto: string; feito: boolean } =>
-                    !!x && typeof x === "object"
-                )
-                .map((x: { texto: string; feito: boolean }) => ({
-                  texto:
-                    typeof x.texto === "string"
-                      ? x.texto.trim().slice(0, 80)
-                      : "",
-                  feito: x.feito === true,
-                }))
-                .filter((x: { texto: string; feito: boolean }) => x.texto !== "")
+                .filter((x: unknown): x is Record<string, unknown> => !!x && typeof x === "object")
+                .map((x: Record<string, unknown>) => {
+                  const titulo =
+                    typeof x.titulo === "string" ? x.titulo.trim().slice(0, 120)
+                    : typeof x.texto === "string" ? x.texto.trim().slice(0, 120)
+                    : "";
+                  const tipo = x.tipo === "link" || x.tipo === "pdf" ? x.tipo : "texto";
+                  const url = typeof x.url === "string" ? x.url.trim().slice(0, 500) : "";
+                  return { titulo, feito: x.feito === true, tipo: tipo as "texto" | "link" | "pdf", url };
+                })
+                .filter((x: { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }) => x.titulo !== "" || x.url !== "")
             : [],
         } as BotaoGrade;
       })
@@ -177,11 +176,15 @@ export default function Home() {
   const [novoItemPopup, setNovoItemPopup] = useState("");
   const [formTrilha, setFormTrilha] = useState(false);
   const [formTrilhaItens, setFormTrilhaItens] = useState<
-    { texto: string; feito: boolean }[]
+    { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }[]
   >([]);
-  const [novoItemTrilha, setNovoItemTrilha] = useState("");
+  const [novoTrilhaTitulo, setNovoTrilhaTitulo] = useState("");
+  const [novoTrilhaTipo, setNovoTrilhaTipo] = useState<"texto" | "link" | "pdf">("texto");
+  const [novoTrilhaUrl, setNovoTrilhaUrl] = useState("");
   const [popupTrilha, setPopupTrilha] = useState<number | null>(null);
-  const [novoItemPopupTrilha, setNovoItemPopupTrilha] = useState("");
+  const [novoPopupTrilhaTitulo, setNovoPopupTrilhaTitulo] = useState("");
+  const [novoPopupTrilhaTipo, setNovoPopupTrilhaTipo] = useState<"texto" | "link" | "pdf">("texto");
+  const [novoPopupTrilhaUrl, setNovoPopupTrilhaUrl] = useState("");
   const [qtdCriar, setQtdCriar] = useState(5);
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
@@ -274,7 +277,9 @@ export default function Home() {
     setNovoItemChecklist("");
     setFormTrilha(itens[indice].trilha);
     setFormTrilhaItens(itens[indice].trilhaItens.map(x => ({ ...x })));
-    setNovoItemTrilha("");
+    setNovoTrilhaTitulo("");
+    setNovoTrilhaTipo("texto");
+    setNovoTrilhaUrl("");
   }
 
   function adicionarItemChecklistForm(texto: string) {
@@ -284,11 +289,14 @@ export default function Home() {
     setNovoItemChecklist("");
   }
 
-  function adicionarItemTrilhaForm(texto: string) {
-    const t = texto.trim().slice(0, 80);
-    if (!t) return;
-    setFormTrilhaItens(prev => [...prev, { texto: t, feito: false }]);
-    setNovoItemTrilha("");
+  function adicionarItemTrilhaForm() {
+    const titulo = novoTrilhaTitulo.trim().slice(0, 120);
+    const url = novoTrilhaUrl.trim().slice(0, 500);
+    if (!titulo && !url) return;
+    setFormTrilhaItens(prev => [...prev, { titulo: titulo || (novoTrilhaTipo === "pdf" ? "PDF" : "Link"), feito: false, tipo: novoTrilhaTipo, url }]);
+    setNovoTrilhaTitulo("");
+    setNovoTrilhaTipo("texto");
+    setNovoTrilhaUrl("");
   }
 
   function fecharEdicao() {
@@ -304,7 +312,9 @@ export default function Home() {
     setNovoItemChecklist("");
     setFormTrilha(false);
     setFormTrilhaItens([]);
-    setNovoItemTrilha("");
+    setNovoTrilhaTitulo("");
+    setNovoTrilhaTipo("texto");
+    setNovoTrilhaUrl("");
   }
 
   function excluir(indice: number) {
@@ -352,6 +362,9 @@ export default function Home() {
 
   function fecharPopupTrilha() {
     setPopupTrilha(null);
+    setNovoPopupTrilhaTitulo("");
+    setNovoPopupTrilhaTipo("texto");
+    setNovoPopupTrilhaUrl("");
   }
 
   function alternarItemTrilha(indiceBotao: number, indiceItem: number) {
@@ -369,15 +382,16 @@ export default function Home() {
     });
   }
 
-  function adicionarItemTrilha(indiceBotao: number, texto: string) {
-    const t = texto.trim().slice(0, 80);
-    if (!t) return;
+  function adicionarItemTrilha(indiceBotao: number, tituloIn: string, tipoIn: "texto" | "link" | "pdf", urlIn: string) {
+    const titulo = tituloIn.trim().slice(0, 120);
+    const url = urlIn.trim().slice(0, 500);
+    if (!titulo && !url) return;
     setItens(prev => {
       const copia = [...prev];
       if (!copia[indiceBotao]) return prev;
       copia[indiceBotao] = {
         ...copia[indiceBotao],
-        trilhaItens: [...copia[indiceBotao].trilhaItens, { texto: t, feito: false }],
+        trilhaItens: [...copia[indiceBotao].trilhaItens, { titulo: titulo || (tipoIn === "pdf" ? "PDF" : "Link"), feito: false, tipo: tipoIn, url }],
       };
       return copia;
     });
@@ -494,8 +508,13 @@ export default function Home() {
         trilha: formTrilha,
         trilhaItens: formTrilha
           ? formTrilhaItens
-              .map(x => ({ texto: x.texto.trim().slice(0, 80), feito: x.feito }))
-              .filter(x => x.texto !== "")
+              .map(x => ({
+                titulo: x.titulo.trim().slice(0, 120),
+                feito: x.feito,
+                tipo: x.tipo,
+                url: x.url.trim().slice(0, 500),
+              }))
+              .filter(x => x.titulo !== "" || x.url !== "")
           : [],
       };
       return copia;
@@ -729,7 +748,7 @@ export default function Home() {
                 <X size={16} />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[62vh] overflow-y-auto pr-1">
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-gray-500 uppercase">
                   Nome
@@ -749,7 +768,7 @@ export default function Home() {
                 <input
                   value={formLink}
                   onChange={e => setFormLink(e.target.value)}
-                  placeholder="Link (interno ou http…)"
+                  placeholder="Link (interno ou https://)"
                   className="w-full text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
                 />
               </div>
@@ -940,16 +959,6 @@ export default function Home() {
                   </div>
                 </div>
               )}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (editando !== null) excluir(editando);
-                }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-red-500 rounded-md hover:bg-red-600"
-              >
-                <Trash2 size={13} /> Excluir
-              </button>
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -962,37 +971,50 @@ export default function Home() {
                   htmlFor="trilha-modal"
                   className="text-[10px] font-bold text-gray-500"
                 >
-                  Trilha de conhecimento (abre pop-up com trilha)
+                  Trilha de conhecimento (links e PDFs)
                 </label>
               </div>
               {formTrilha && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-2 rounded-md border border-purple-100 bg-purple-50/40 p-2">
+                  <div className="grid grid-cols-1 gap-2">
                     <input
-                      value={novoItemTrilha}
-                      onChange={e => setNovoItemTrilha(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          adicionarItemTrilhaForm(novoItemTrilha);
-                        }
-                      }}
-                      placeholder="Novo item da trilha"
-                      className="flex-1 text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                      value={novoTrilhaTitulo}
+                      onChange={e => setNovoTrilhaTitulo(e.target.value)}
+                      placeholder="Título do item"
+                      className="w-full text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#7c3aed] focus:outline-none bg-white"
                     />
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={novoTrilhaTipo}
+                        onChange={e => setNovoTrilhaTipo(e.target.value as "texto" | "link" | "pdf")}
+                        className="text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-2 py-2 bg-white focus:border-[#7c3aed] focus:outline-none"
+                      >
+                        <option value="texto">Texto</option>
+                        <option value="link">Link</option>
+                        <option value="pdf">PDF</option>
+                      </select>
+                      {(novoTrilhaTipo === "link" || novoTrilhaTipo === "pdf") && (
+                        <input
+                          value={novoTrilhaUrl}
+                          onChange={e => setNovoTrilhaUrl(e.target.value)}
+                          placeholder={novoTrilhaTipo === "pdf" ? "URL do PDF (https://...)" : "URL do link (https://...)"}
+                          className="flex-1 text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#7c3aed] focus:outline-none bg-white"
+                        />
+                      )}
+                    </div>
                     <button
                       type="button"
-                      onClick={() => adicionarItemTrilhaForm(novoItemTrilha)}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-[#7c3aed] rounded-md hover:bg-[#6d28d9]"
+                      onClick={adicionarItemTrilhaForm}
+                      className="w-full px-3 py-2 text-[10px] font-bold text-white bg-[#7c3aed] rounded-md hover:bg-[#6d28d9]"
                     >
-                      Adicionar
+                      Adicionar item à trilha
                     </button>
                   </div>
-                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                  <div className="space-y-1 max-h-44 overflow-y-auto">
                     {formTrilhaItens.map((item, i) => (
                       <div
                         key={i}
-                        className="flex items-center gap-2 bg-gray-50 rounded-md px-2 py-1.5"
+                        className="flex items-start gap-2 bg-white rounded-md px-2 py-1.5 border border-purple-100"
                       >
                         <input
                           type="checkbox"
@@ -1002,25 +1024,23 @@ export default function Home() {
                             copia[i] = { ...copia[i], feito: e.target.checked };
                             setFormTrilhaItens(copia);
                           }}
-                          className="w-4 h-4 accent-[#7c3aed]"
+                          className="w-4 h-4 mt-0.5 accent-[#7c3aed]"
                         />
-                        <span
-                          className={`flex-1 text-[11px] ${
-                            item.feito
-                              ? "line-through text-gray-400"
-                              : "text-gray-700"
-                          }`}
-                        >
-                          {item.texto}
-                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className={`text-[11px] ${item.feito ? "line-through text-gray-400" : "text-gray-700"}`}>
+                            <span className="font-bold mr-1">{item.tipo === "pdf" ? "📄" : item.tipo === "link" ? "🔗" : "•"}</span>
+                            {item.titulo || item.url || "Item"}
+                          </div>
+                          {item.url && (
+                            <a href={item.url} target="_blank" rel="noreferrer" className="text-[10px] text-purple-600 hover:underline break-all">
+                              {item.url}
+                            </a>
+                          )}
+                        </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            setFormTrilhaItens(prev =>
-                              prev.filter((_, idx) => idx !== i)
-                            );
-                          }}
-                          className="text-gray-300 hover:text-red-500"
+                          onClick={() => setFormTrilhaItens(prev => prev.filter((_, idx) => idx !== i))}
+                          className="text-gray-300 hover:text-red-500 mt-0.5"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -1028,28 +1048,38 @@ export default function Home() {
                     ))}
                     {formTrilhaItens.length === 0 && (
                       <p className="text-[10px] text-gray-400 italic">
-                        Nenhum item. Adicione acima.
+                        Nenhum item. Adicione título e, se for link/PDF, informe a URL.
                       </p>
                     )}
                   </div>
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={fecharEdicao}
-                  className="px-3 py-1.5 text-xs font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={confirmarEdicao}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#ee4d2d] rounded-md hover:bg-[#d94226]"
-                >
-                  <Save size={13} /> Salvar
-                </button>
-              </div>
+            </div>
+            <div className="mt-4 border-t border-gray-100 pt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (editando !== null) excluir(editando);
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-red-500 rounded-md hover:bg-red-600"
+              >
+                <Trash2 size={13} /> Excluir
+              </button>
+              <button
+                type="button"
+                onClick={fecharEdicao}
+                className="w-full px-3 py-2 text-xs font-bold text-gray-600 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarEdicao}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-[#ee4d2d] rounded-md hover:bg-[#d94226]"
+              >
+                <Save size={13} /> Salvar
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1152,17 +1182,14 @@ export default function Home() {
 
       {popupTrilha !== null && itens[popupTrilha] && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6">
+          <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-extrabold text-[#113366]">
                 Trilha de conhecimento — {itens[popupTrilha].nome}
               </h2>
               <button
                 type="button"
-                onClick={() => {
-                  setPopupTrilha(null);
-                  setNovoItemPopupTrilha("");
-                }}
+                onClick={fecharPopupTrilha}
                 aria-label="Fechar"
                 className="w-8 h-8 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
               >
@@ -1173,25 +1200,37 @@ export default function Home() {
               {itens[popupTrilha].trilhaItens.map((item, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-2 bg-gray-50 rounded-md px-3 py-2"
+                  className="flex items-start gap-2 bg-gray-50 rounded-md px-3 py-2"
                 >
                   <input
                     type="checkbox"
                     checked={item.feito}
                     onChange={() => alternarItemTrilha(popupTrilha, i)}
-                    className="w-4 h-4 accent-[#7c3aed]"
+                    className="w-4 h-4 mt-0.5 accent-[#7c3aed]"
                   />
-                  <span
-                    className={`flex-1 text-sm ${
-                      item.feito ? "line-through text-gray-400" : "text-gray-700"
-                    }`}
-                  >
-                    {item.texto}
-                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-sm ${item.feito ? "line-through text-gray-400" : "text-gray-700"}`}>
+                      <span className="mr-1">{item.tipo === "pdf" ? "📄" : item.tipo === "link" ? "🔗" : "•"}</span>
+                      {item.titulo || item.url || "Item"}
+                      {item.tipo !== "texto" && (
+                        <span className="ml-1 text-[10px] font-bold uppercase text-purple-500">[{item.tipo}]</span>
+                      )}
+                    </div>
+                    {item.url && (
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] text-purple-600 hover:underline break-all"
+                      >
+                        {item.tipo === "pdf" ? "Abrir PDF" : "Abrir link"}: {item.url}
+                      </a>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => removerItemTrilha(popupTrilha, i)}
-                    className="text-gray-300 hover:text-red-500"
+                    className="text-gray-300 hover:text-red-500 mt-0.5"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -1203,27 +1242,43 @@ export default function Home() {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2 mt-4">
+            <div className="mt-4 space-y-2 rounded-md border border-purple-100 bg-purple-50/40 p-2">
               <input
-                value={novoItemPopupTrilha}
-                onChange={e => setNovoItemPopupTrilha(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    adicionarItemTrilha(popupTrilha, novoItemPopupTrilha);
-                    setNovoItemPopupTrilha("");
-                  }
-                }}
-                placeholder="Novo item da trilha"
-                className="flex-1 text-sm text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                value={novoPopupTrilhaTitulo}
+                onChange={e => setNovoPopupTrilhaTitulo(e.target.value)}
+                placeholder="Título do item"
+                className="w-full text-sm text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#7c3aed] focus:outline-none bg-white"
               />
+              <div className="flex items-center gap-2">
+                <select
+                  value={novoPopupTrilhaTipo}
+                  onChange={e => setNovoPopupTrilhaTipo(e.target.value as "texto" | "link" | "pdf")}
+                  className="text-sm text-gray-600 border border-[#e2e7ee] rounded-md px-2 py-2 bg-white focus:border-[#7c3aed] focus:outline-none"
+                >
+                  <option value="texto">Texto</option>
+                  <option value="link">Link</option>
+                  <option value="pdf">PDF</option>
+                </select>
+                {(novoPopupTrilhaTipo === "link" || novoPopupTrilhaTipo === "pdf") && (
+                  <input
+                    value={novoPopupTrilhaUrl}
+                    onChange={e => setNovoPopupTrilhaUrl(e.target.value)}
+                    placeholder={novoPopupTrilhaTipo === "pdf" ? "URL do PDF (https://...)" : "URL do link (https://...)"}
+                    className="flex-1 text-sm text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#7c3aed] focus:outline-none bg-white"
+                  />
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => {
-                  adicionarItemTrilha(popupTrilha, novoItemPopupTrilha);
-                  setNovoItemPopupTrilha("");
+                  if (popupTrilha !== null) {
+                    adicionarItemTrilha(popupTrilha, novoPopupTrilhaTitulo, novoPopupTrilhaTipo, novoPopupTrilhaUrl);
+                    setNovoPopupTrilhaTitulo("");
+                    setNovoPopupTrilhaTipo("texto");
+                    setNovoPopupTrilhaUrl("");
+                  }
                 }}
-                className="px-3 py-2 text-xs font-bold text-white bg-[#7c3aed] rounded-md hover:bg-[#6d28d9]"
+                className="w-full px-3 py-2 text-xs font-bold text-white bg-[#7c3aed] rounded-md hover:bg-[#6d28d9]"
               >
                 Adicionar
               </button>
@@ -1231,10 +1286,7 @@ export default function Home() {
             <div className="flex justify-end mt-4">
               <button
                 type="button"
-                onClick={() => {
-                  setPopupTrilha(null);
-                  setNovoItemPopupTrilha("");
-                }}
+                onClick={fecharPopupTrilha}
                 className="px-4 py-2 text-xs font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
               >
                 Fechar
