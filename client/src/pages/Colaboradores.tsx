@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { carregarColaboradores, type Colaborador } from "@/lib/colaboradoresLocal";
 import { carregarFuncoes, novoIdFuncao } from "@/lib/funcoesLocal";
+import { useAccess } from "@/contexts/AccessContext";
+import { registrarLog } from "@/lib/logs";
 import {
   atualizarColaboradorRemoto,
   carregarDadosInventario,
@@ -56,6 +58,7 @@ const FORM_FUNCAO_VAZIO = {
 };
 
 export default function Colaboradores() {
+  const { identidade } = useAccess();
   // Abre com a cópia do navegador e busca o banco em seguida: a tela nunca
   // fica vazia esperando rede.
   const [items, setItems] = useState<Colaborador[]>(() =>
@@ -152,6 +155,10 @@ export default function Colaboradores() {
     conferirSincronizacao(resultado);
 
     if (resultado.sincronizado) {
+      void registrarLog(
+        editingId ? "colaborador_editado" : "colaborador_criado",
+        { email: identidade ?? undefined, detalhe: payload.nome }
+      );
       toast.success(
         editingId ? "Colaborador atualizado." : "Colaborador cadastrado."
       );
@@ -177,11 +184,18 @@ export default function Colaboradores() {
 
   const deletar = async (id: string) => {
     if (!confirm("Deseja realmente excluir este colaborador?")) return;
+    const alvo = items.find(item => item.id === id);
     const resultado = await excluirColaboradorRemoto(id);
     setItems(resultado.itens);
     conferirSincronizacao(resultado);
     if (editingId === id) resetForm();
-    if (resultado.sincronizado) toast.success("Colaborador excluído.");
+    if (resultado.sincronizado) {
+      void registrarLog("colaborador_excluido", {
+        email: identidade ?? undefined,
+        detalhe: alvo?.nome,
+      });
+      toast.success("Colaborador excluído.");
+    }
   };
 
   const total = useMemo(() => items.length, [items]);
@@ -230,6 +244,10 @@ export default function Colaboradores() {
     const resultado = await salvarFuncoesRemoto(atualizadas);
     conferirSincronizacao(resultado);
     if (resultado.sincronizado) {
+      void registrarLog(
+        funcaoEditando ? "funcao_atualizada" : "funcao_adicionada",
+        { email: identidade ?? undefined, detalhe: nome }
+      );
       toast.success(funcaoEditando ? "Função atualizada." : "Função adicionada.");
     }
     cancelarEdicaoFuncao();
@@ -248,7 +266,13 @@ export default function Colaboradores() {
     const resultado = await salvarFuncoesRemoto(atualizadas);
     conferirSincronizacao(resultado);
     if (funcaoEditando === funcao.id) cancelarEdicaoFuncao();
-    if (resultado.sincronizado) toast.success("Função removida.");
+    if (resultado.sincronizado) {
+      void registrarLog("funcao_removida", {
+        email: identidade ?? undefined,
+        detalhe: funcao.nome,
+      });
+      toast.success("Função removida.");
+    }
   };
 
   const restaurarPadrao = async () => {
@@ -260,7 +284,12 @@ export default function Colaboradores() {
     const resultado = await salvarFuncoesRemoto(padrao);
     conferirSincronizacao(resultado);
     cancelarEdicaoFuncao();
-    if (resultado.sincronizado) toast.success("Funções padrão restauradas.");
+    if (resultado.sincronizado) {
+      void registrarLog("funcoes_restauradas", {
+        email: identidade ?? undefined,
+      });
+      toast.success("Funções padrão restauradas.");
+    }
   };
 
   return (

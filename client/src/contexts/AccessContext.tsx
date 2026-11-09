@@ -27,6 +27,7 @@ import {
 } from "@shared/permissions";
 import { managementItems, type ManagementNode } from "@shared/management";
 import { limparChaveDaUrl } from "@/lib/apiKey";
+import { registrarLog } from "@/lib/logs";
 
 /**
  * Identificação e permissões na ponta do cliente.
@@ -55,8 +56,15 @@ interface AccessContextType {
   perfisDisponiveis: Perfil[];
   /** Motivo do bloqueio a exibir na tela de entrada, quando houver. */
   bloqueio: string | null;
-  /** `true` quando o e-mail está no domínio liberado; `false` = negado. */
-  identificar: (email: string) => boolean;
+  /**
+   * `true` quando o e-mail está no domínio liberado; `false` = negado.
+   * `metodo`/`detalhe` só alimentam o log de entrada (e-mail ou chave).
+   */
+  identificar: (
+    email: string,
+    metodo?: "email" | "chave",
+    detalhe?: string
+  ) => boolean;
   sair: () => void;
   trocarPerfil: (perfil: Perfil) => void;
   podeVer: (path: string) => boolean;
@@ -143,24 +151,33 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       : (perfisDisponiveis[0] ?? null);
 
   const identificar = useCallback(
-    (digitado: string): boolean => {
+    (
+      digitado: string,
+      metodo: "email" | "chave" = "email",
+      detalhe?: string
+    ): boolean => {
       const email = digitado.trim().toLowerCase();
       if (!papelDoEmail(email, config)) return false;
       setIdentidade(email);
       setBloqueio(null);
       escreverChave(IDENTIDADE_STORAGE_KEY, email);
+      void registrarLog(
+        metodo === "chave" ? "login_chave" : "login_email",
+        { email, detalhe }
+      );
       return true;
     },
     [config]
   );
 
   const sair = useCallback(() => {
+    if (identidade) void registrarLog("saida", { email: identidade });
     apagarChave(IDENTIDADE_STORAGE_KEY);
     apagarChave(PERFIL_STORAGE_KEY);
     setBloqueio(null);
     setPerfilSalvo(null);
     setIdentidade(null);
-  }, []);
+  }, [identidade]);
 
   const trocarPerfil = useCallback((novo: Perfil) => {
     setPerfilSalvo(novo);

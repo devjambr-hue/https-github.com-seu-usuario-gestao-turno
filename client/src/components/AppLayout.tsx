@@ -7,12 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  History,
   LogOut,
   Menu,
   Search,
   Settings,
   Settings2,
-  ShieldCheck,
   Warehouse,
   Wrench,
   X,
@@ -23,9 +23,10 @@ import {
   managementItemIsActive,
   type ManagementNode,
 } from "@shared/management";
-import { labelDoPerfil } from "@shared/permissions";
+import { labelDoPerfil, CAMINHO_LOGS } from "@shared/permissions";
 import { useLayoutMode, type LayoutMode } from "@/contexts/LayoutContext";
 import { useAccess } from "@/contexts/AccessContext";
+import { registrarLog } from "@/lib/logs";
 import AccessDenied from "./AccessDenied";
 import PerfilSwitcher from "./PerfilSwitcher";
 
@@ -48,8 +49,8 @@ const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
  *     GESTÃO → TOOLS → SOBRE → CONFIGURAÇÕES; o `SideNav`
  *     monta a mesma sequência. Grupo novo entra na lateral na mesma
  *     posição;
- *   - SOBRE e CONFIGURAÇÕES — são rota (`/sobre` e `/plataforma`, este
- *     último também com a "Preferências" de toast ao lado). A posição é a
+ *   - SOBRE e CONFIGURAÇÕES — são rota (`/sobre` e `/logs`, este último
+ *     com a "Preferências" de toast ao lado). A posição é a
  *     mesma nas duas navegações, mas o JSX é um por lado: cada uma tem o
  *     seu botão/grupo;
  *   - o estado de abrir/fechar: cada uma tem o seu `useState`, e o padrão
@@ -167,7 +168,7 @@ function eRotaAtiva(currentPath: string, path: string): boolean {
 function getActiveLabel(currentPath: string): string {
   if (currentPath === "/") return "PLANO DE INVENTÁRIO";
   if (currentPath === "/sobre") return "SOBRE";
-  if (currentPath === "/plataforma") return "GESTÃO DA PLATAFORMA";
+  if (currentPath === CAMINHO_LOGS) return "LOGS DE USUÁRIO";
   return findManagementPage(currentPath)?.label ?? "GESTÃO";
 }
 
@@ -252,7 +253,7 @@ function TopNav({
   const navVisivel = navBarraAbertura.filter(item => podeVer(item.path));
   const toolsVisiveis = itensTools.filter(item => podeVer(item.path));
   const mostraSobre = podeVer("/sobre");
-  const mostraPlataforma = podeVer("/plataforma");
+  const mostraLogs = podeVer(CAMINHO_LOGS);
 
   /*
    * Clicar fora retrai os submenus.
@@ -461,15 +462,15 @@ function TopNav({
 
           {/* CONFIGURAÇÕES fecha a barra, na mesma posição em que a lateral
               tem a seção "Configurações". PREFERÊNCIAS é toast nos dois
-              lados; GESTÃO DA PLATAFORMA navega e aparece só quando o
-              perfil tem o "ver" liberado. */}
+              lados; LOGS DE USUÁRIO navega e aparece só quando o perfil tem
+              o "ver" liberado. */}
           <div
             ref={configRef}
             className={`nav-dropdown ${configOpen ? "is-open" : ""}`}
           >
             <button
               className={
-                rotaAtiva("/plataforma")
+                rotaAtiva(CAMINHO_LOGS)
                   ? "active nav-dropdown-trigger"
                   : "nav-dropdown-trigger"
               }
@@ -490,16 +491,16 @@ function TopNav({
               >
                 PREFERÊNCIAS
               </button>
-              {mostraPlataforma && (
+              {mostraLogs && (
                 <button
                   type="button"
-                  className={rotaAtiva("/plataforma") ? "active" : ""}
+                  className={rotaAtiva(CAMINHO_LOGS) ? "active" : ""}
                   onClick={() => {
-                    selectNav("/plataforma");
+                    selectNav(CAMINHO_LOGS);
                     setConfigOpen(false);
                   }}
                 >
-                  GESTÃO DA PLATAFORMA
+                  LOGS DE USUÁRIO
                 </button>
               )}
             </div>
@@ -574,7 +575,7 @@ function SideNav({
   const navVisivel = navBarraAbertura.filter(item => podeVer(item.path));
   const toolsVisiveis = itensTools.filter(item => podeVer(item.path));
   const mostraSobre = podeVer("/sobre");
-  const mostraPlataforma = podeVer("/plataforma");
+  const mostraLogs = podeVer(CAMINHO_LOGS);
   const isManagementActive = itensMenu.some(item =>
     managementItemIsActive(item, currentPath)
   );
@@ -763,15 +764,15 @@ function SideNav({
         </button>
         {/* Mesmo item do grupo CONFIGURAÇÕES da barra superior; aparece só
             com o "ver" liberado para o perfil ativo. */}
-        {mostraPlataforma && (
+        {mostraLogs && (
           <button
             type="button"
-            className={rotaAtiva("/plataforma") ? "active" : ""}
-            onClick={() => onNavigate("/plataforma")}
+            className={rotaAtiva(CAMINHO_LOGS) ? "active" : ""}
+            onClick={() => onNavigate(CAMINHO_LOGS)}
           >
-            <ShieldCheck size={18} />
-            <span>GESTÃO DA PLATAFORMA</span>
-            {rotaAtiva("/plataforma") && <span className="active-line" />}
+            <History size={18} />
+            <span>LOGS DE USUÁRIO</span>
+            {rotaAtiva(CAMINHO_LOGS) && <span className="active-line" />}
           </button>
         )}
       </nav>
@@ -808,9 +809,25 @@ function SideNav({
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { mode, setMode } = useLayoutMode();
-  const { podeAcessar } = useAccess();
+  const { podeAcessar, identidade } = useAccess();
   const [location, navigate] = useLocation();
   const activeLabel = getActiveLabel(location);
+  const rotaRegistrada = useRef<string | null>(null);
+
+  // Registra a troca de tela depois da entrada. A primeira rota não passa
+  // por aqui: o login já é registrado no `AccessContext`, e repetir geraria
+  // duas linhas para o mesmo instante.
+  useEffect(() => {
+    if (!identidade) return;
+    const rota = location || "/";
+    if (rotaRegistrada.current === null) {
+      rotaRegistrada.current = rota;
+      return;
+    }
+    if (rotaRegistrada.current === rota) return;
+    rotaRegistrada.current = rota;
+    void registrarLog("navegacao", { email: identidade, rota });
+  }, [identidade, location]);
 
   // Guardia de rota: perfil ativo sem o "acessar" da tela cai no
   // `AccessDenied` — as duas navegações usam exatamente a mesma checagem

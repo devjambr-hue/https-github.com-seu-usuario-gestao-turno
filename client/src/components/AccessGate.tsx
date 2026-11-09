@@ -59,7 +59,7 @@ export default function AccessGate() {
         };
       }
 
-      if (!identificar(resultado.email)) {
+      if (!identificar(resultado.email, "chave", resultado.nome)) {
         return {
           ok: false,
           erro: `A chave pertence a ${resultado.email}, que não é do domínio @${config.dominio}.`,

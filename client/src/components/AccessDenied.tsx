@@ -36,8 +36,8 @@ export default function AccessDenied({ path }: { path: string }) {
         </h1>
         <p>
           O perfil <b>{perfil ? labelDoPerfil(perfil) : "sem perfil"}</b> não
-          tem permissão para abrir <b>{path}</b>. Peça a liberação em
-          Configurações → Gestão da Plataforma, na coluna "Acessar".
+          tem permissão para abrir <b>{path}</b>. Peça a liberação ao gestor
+          responsável pela matriz de permissões, na coluna "Acessar".
         </p>
         <div className="construction-actions">
           <Button

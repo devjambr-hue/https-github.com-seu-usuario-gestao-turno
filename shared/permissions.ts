@@ -37,8 +37,8 @@ export const GESTORES_PADRAO = [
   "jamerson.silva@shopee.com",
 ] as const;
 
-/** Rota da tela de gestão da plataforma (fica no grupo CONFIGURAÇÕES). */
-export const CAMINHO_PLATAFORMA = "/plataforma";
+/** Rota do histórico de uso (restrita a gestor/root pela matriz). */
+export const CAMINHO_LOGS = "/logs";
 
 /** Cabeçalho que carrega a identificação declarada nas chamadas à API. */
 export const IDENTIDADE_HEADER = "x-user-email";
@@ -134,8 +134,8 @@ export function catalogoAcessos(): LinhaAcesso[] {
   linhas.push({ path: "/", label: "SKU HUNTER", profundidade: 0 });
   linhas.push({ path: "/sobre", label: "SOBRE", profundidade: 0 });
   linhas.push({
-    path: CAMINHO_PLATAFORMA,
-    label: "GESTÃO DA PLATAFORMA",
+    path: CAMINHO_LOGS,
+    label: "LOGS DE USUÁRIO",
     profundidade: 0,
   });
   cacheCatalogo = linhas;
@@ -146,14 +146,15 @@ export function catalogoAcessos(): LinhaAcesso[] {
  * Permissão de uma rota para um perfil, pela matriz já normalizada.
  *
  * O `root` nunca é restrito — é a conta de programador e não pode ficar de
- * fora da própria ferramenta. Para os outros, a gestão da plataforma nasce
- * liberada para `gestor` (é quem confere acessos) e fechada para `operador`.
+ * fora da própria ferramenta. Para os outros, os logs de uso nascem
+ * liberados para `gestor` (é quem acompanha a operação) e fechados para
+ * `operador`: é registro de auditoria, não tela do dia a dia.
  */
 export function permissaoPadrao(perfil: Perfil, path: string): PermissaoAcesso {
   if (perfil === "root" || perfil === "gestor") {
     return { ver: true, acessar: true };
   }
-  const restrito = path === CAMINHO_PLATAFORMA;
+  const restrito = path === CAMINHO_LOGS;
   return { ver: !restrito, acessar: !restrito };
 }
 
