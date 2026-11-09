@@ -37,7 +37,7 @@ function Router() {
       <Route path={"/gestao/turnos/passagem-turno"} component={PassagemTurno} />
       <Route path={"/gestao/turnos/colaboradores"} component={Colaboradores} />
       <Route path={"/logs"} component={Logs} />
-      {/* SOBRE fica porque o menu do AppLayout (casco) aponta para cá. */}
+      {/* SOBRE saiu do menu; a rota segue disponível por URL direta. */}
       <Route path={"/sobre"} component={Sobre} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}

@@ -46,13 +46,12 @@ const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
  *
  * O que NÃO é compartilhado e precisa ser espelhado na mão, sempre:
  *   - a SEQUÊNCIA dos grupos. A barra superior monta
- *     GESTÃO → TOOLS → SOBRE → CONFIGURAÇÕES; o `SideNav`
+ *     GESTÃO → TOOLS → CONFIGURAÇÕES; o `SideNav`
  *     monta a mesma sequência. Grupo novo entra na lateral na mesma
  *     posição;
- *   - SOBRE e CONFIGURAÇÕES — são rota (`/sobre` e `/logs`, este último
- *     com a "Preferências" de toast ao lado). A posição é a
- *     mesma nas duas navegações, mas o JSX é um por lado: cada uma tem o
- *     seu botão/grupo;
+ *   - CONFIGURAÇÕES — é rota (`/logs`, com a "Preferências" de toast ao
+ *     lado). A posição é a mesma nas duas navegações, mas o JSX é um por
+ *     lado: cada uma tem o seu botão/grupo;
  *   - o estado de abrir/fechar: cada uma tem o seu `useState`, e o padrão
  *     de cada uma pode ser diferente (a lateral começa com os grupos
  *     abertos, a barra não) sem que isso quebre o padrão de organização.
@@ -252,20 +251,19 @@ function TopNav({
   // NAVEGAÇÃO` acima.
   const navVisivel = navBarraAbertura.filter(item => podeVer(item.path));
   const toolsVisiveis = itensTools.filter(item => podeVer(item.path));
-  const mostraSobre = podeVer("/sobre");
   const mostraLogs = podeVer(CAMINHO_LOGS);
 
   /*
    * Clicar fora retrai os submenus.
    *
    * Antes, GESTÃO e TOOLS só fechavam no clique no próprio gatilho ou
-   * depois de escolher um item dentro deles. Qualquer outro clique — em
-   * SOBRE, no cabeçalho, no conteúdo da página — deixava o dropdown aberto
+   * depois de escolher um item dentro deles. Qualquer outro clique — no
+   * cabeçalho, no conteúdo da página — deixava o dropdown aberto
    * por cima da tela, e a única forma de fechar era voltar nele.
    *
    * Cada gavetão é medido por conta própria, e não pela barra inteira: se
-   * a medida fosse da barra, clicar em SOBRE com o GESTÃO aberto manteria
-   * ele aberto, porque SOBRE está dentro da barra.
+   * a medida fosse da barra, um clique em outro item dela manteria
+   * o dropdown aberto, porque o alvo estaria dentro da barra.
    *
    * `pointerdown` e não `click`: fecha no momento em que o cursor ou o dedo
    * desaba fora, antes do clique efetivar — assim um item que navega já
@@ -359,8 +357,7 @@ function TopNav({
           aria-label="Navegação principal"
         >
           {/* Só o que vem antes do menu GESTÃO. O resto da barra é o menu
-              TOOLS (com SKU HUNTER dentro), SOBRE e, por último,
-              CONFIGURAÇÕES. */}
+              TOOLS (com SKU HUNTER dentro) e, por último, CONFIGURAÇÕES. */}
           {navVisivel.map(botaoDeRota)}
 
           {itensMenu.length > 0 && (
@@ -446,18 +443,6 @@ function TopNav({
                 {toolsVisiveis.map(botaoDeRota)}
               </div>
             </div>
-          )}
-
-          {/* SOBRE virou página: era toast enquanto a rota não existia.
-              Navega direto, sem dropdown. */}
-          {mostraSobre && (
-            <button
-              className={rotaAtiva("/sobre") ? "active" : ""}
-              onClick={() => selectNav("/sobre")}
-              type="button"
-            >
-              SOBRE
-            </button>
           )}
 
           {/* CONFIGURAÇÕES fecha a barra, na mesma posição em que a lateral
@@ -574,7 +559,6 @@ function SideNav({
     useAccess();
   const navVisivel = navBarraAbertura.filter(item => podeVer(item.path));
   const toolsVisiveis = itensTools.filter(item => podeVer(item.path));
-  const mostraSobre = podeVer("/sobre");
   const mostraLogs = podeVer(CAMINHO_LOGS);
   const isManagementActive = itensMenu.some(item =>
     managementItemIsActive(item, currentPath)
@@ -616,15 +600,15 @@ function SideNav({
       <nav className="side-links" aria-label="Navegação lateral">
         {/*
             Mesma organização da barra superior, na mesma ordem: GESTÃO,
-            TOOLS (com SKU HUNTER dentro) e, por último, SOBRE. Vem das
-            mesmas listas — `navBarraAbertura` e `itensTools` —, então
+            TOOLS (com SKU HUNTER dentro) e, por último, Configurações. Vem
+            das mesmas listas — `navBarraAbertura` e `itensTools` —, então
             trocar a ordem em cima troca aqui também.
 
             O rótulo "Análise" saiu junto com o DASHBOARD: ele agrupava
             DASHBOARD e SKU HUNTER lado a lado, e essa separação não existe
-            mais. Ele ficaria apontando para uma tela só, enquanto GESTÃO,
-            TOOLS e SOBRE ficariam sem grupo nenhum — o padrão do site não
-            tem rótulo.
+            mais. Ele ficaria apontando para uma tela só, enquanto GESTÃO e
+            TOOLS ficariam sem grupo nenhum — o padrão do site não tem
+            rótulo.
         */}
         {navVisivel.map(item => {
           const Icon = item.icon;
@@ -736,20 +720,6 @@ function SideNav({
               </div>
             )}
           </>
-        )}
-
-        {/* SOBRE fecha a navegação, na mesma posição do site — os dois
-            chegam em `/sobre`, cada um com o seu próprio botão. */}
-        {mostraSobre && (
-          <button
-            type="button"
-            className={rotaAtiva("/sobre") ? "active" : ""}
-            onClick={() => onNavigate("/sobre")}
-          >
-            <CircleHelp size={18} />
-            <span>SOBRE</span>
-            {rotaAtiva("/sobre") && <span className="active-line" />}
-          </button>
         )}
 
         <span className="side-section-label side-section-spaced">
