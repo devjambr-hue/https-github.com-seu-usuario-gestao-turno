@@ -23,6 +23,8 @@ interface BotaoGrade {
   alarmeHorario: string;
   alarmeDias: number[];
   alarmeDisparadoEm: string;
+  checklist: boolean;
+  checklistItens: { texto: string; feito: boolean }[];
 }
 
 function padrao(): BotaoGrade[] {
@@ -34,6 +36,8 @@ function padrao(): BotaoGrade[] {
     alarmeHorario: "",
     alarmeDias: [0, 1, 2, 3, 4, 5, 6],
     alarmeDisparadoEm: "",
+    checklist: false,
+    checklistItens: [],
   }));
 }
 
@@ -70,6 +74,22 @@ function carregar(): BotaoGrade[] {
             typeof item.alarmeDisparadoEm === "string"
               ? item.alarmeDisparadoEm.trim().slice(0, 10)
               : "",
+          checklist: item.checklist === true,
+          checklistItens: Array.isArray(item.checklistItens)
+            ? item.checklistItens
+                .filter(
+                  (x: unknown): x is { texto: string; feito: boolean } =>
+                    !!x && typeof x === "object"
+                )
+                .map((x: { texto: string; feito: boolean }) => ({
+                  texto:
+                    typeof x.texto === "string"
+                      ? x.texto.trim().slice(0, 80)
+                      : "",
+                  feito: x.feito === true,
+                }))
+                .filter((x: { texto: string; feito: boolean }) => x.texto !== "")
+            : [],
         } as BotaoGrade;
       })
       .filter((x): x is BotaoGrade => x !== null);
@@ -127,6 +147,13 @@ export default function Home() {
   const [formAlarmeDias, setFormAlarmeDias] = useState<number[]>([
     0, 1, 2, 3, 4, 5, 6,
   ]);
+  const [formChecklist, setFormChecklist] = useState(false);
+  const [formChecklistItens, setFormChecklistItens] = useState<
+    { texto: string; feito: boolean }[]
+  >([]);
+  const [novoItemChecklist, setNovoItemChecklist] = useState("");
+  const [popupChecklist, setPopupChecklist] = useState<number | null>(null);
+  const [novoItemPopup, setNovoItemPopup] = useState("");
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
 
@@ -211,6 +238,18 @@ export default function Home() {
         ? [...itens[indice].alarmeDias]
         : [0, 1, 2, 3, 4, 5, 6]
     );
+    setFormChecklist(itens[indice].checklist);
+    setFormChecklistItens(
+      itens[indice].checklistItens.map(x => ({ ...x }))
+    );
+    setNovoItemChecklist("");
+  }
+
+  function adicionarItemChecklistForm(texto: string) {
+    const t = texto.trim().slice(0, 80);
+    if (!t) return;
+    setFormChecklistItens(prev => [...prev, { texto: t, feito: false }]);
+    setNovoItemChecklist("");
   }
 
   function fecharEdicao() {
@@ -221,6 +260,9 @@ export default function Home() {
     setFormAlarme(false);
     setFormAlarmeHorario("");
     setFormAlarmeDias([0, 1, 2, 3, 4, 5, 6]);
+    setFormChecklist(false);
+    setFormChecklistItens([]);
+    setNovoItemChecklist("");
   }
 
   function excluir(indice: number) {
@@ -239,6 +281,51 @@ export default function Home() {
       });
     }
     setPopupAlarme(null);
+  }
+
+  function fecharPopupChecklist() {
+    setPopupChecklist(null);
+  }
+
+  function alternarItemChecklist(indiceBotao: number, indiceItem: number) {
+    setItens(prev => {
+      const copia = [...prev];
+      if (!copia[indiceBotao]) return prev;
+      const itensCl = [...copia[indiceBotao].checklistItens];
+      if (!itensCl[indiceItem]) return prev;
+      itensCl[indiceItem] = {
+        ...itensCl[indiceItem],
+        feito: !itensCl[indiceItem].feito,
+      };
+      copia[indiceBotao] = { ...copia[indiceBotao], checklistItens: itensCl };
+      return copia;
+    });
+  }
+
+  function adicionarItemChecklist(indiceBotao: number, texto: string) {
+    const t = texto.trim().slice(0, 80);
+    if (!t) return;
+    setItens(prev => {
+      const copia = [...prev];
+      if (!copia[indiceBotao]) return prev;
+      copia[indiceBotao] = {
+        ...copia[indiceBotao],
+        checklistItens: [...copia[indiceBotao].checklistItens, { texto: t, feito: false }],
+      };
+      return copia;
+    });
+  }
+
+  function removerItemChecklist(indiceBotao: number, indiceItem: number) {
+    setItens(prev => {
+      const copia = [...prev];
+      if (!copia[indiceBotao]) return prev;
+      const itensCl = copia[indiceBotao].checklistItens.filter(
+        (_, i) => i !== indiceItem
+      );
+      copia[indiceBotao] = { ...copia[indiceBotao], checklistItens: itensCl };
+      return copia;
+    });
   }
 
   function desativarAlarme(indice: number) {
@@ -286,6 +373,12 @@ export default function Home() {
           !formAlarme || horarioMudou || alarmeMudou || diasMudou
             ? ""
             : itens[editando].alarmeDisparadoEm,
+        checklist: formChecklist,
+        checklistItens: formChecklist
+          ? formChecklistItens
+              .map(x => ({ texto: x.texto.trim().slice(0, 80), feito: x.feito }))
+              .filter(x => x.texto !== "")
+          : [],
       };
       return copia;
     });
@@ -314,6 +407,10 @@ export default function Home() {
   function clicarBotao(indice: number) {
     if (houveArrasto.current) return;
     const item = itens[indice];
+    if (item.checklist) {
+      setPopupChecklist(indice);
+      return;
+    }
     if (!item.link) {
       toast("Defina um link neste botão antes de abrir.");
       return;
@@ -395,6 +492,11 @@ export default function Home() {
                     🔔 {item.alarmeHorario || "agora"}
                   </span>
                 )}
+                {item.checklist && (
+                  <span className="text-[9px] font-bold opacity-80">
+                    ☑ Check List
+                  </span>
+                )}
                 <span className="text-xs font-bold leading-tight">
                   {item.nome}
                 </span>
@@ -448,6 +550,8 @@ export default function Home() {
                   alarmeHorario: "",
                   alarmeDias: [0, 1, 2, 3, 4, 5, 6],
                   alarmeDisparadoEm: "",
+                  checklist: false,
+                  checklistItens: [],
                 },
               ]);
             }}
@@ -606,8 +710,91 @@ export default function Home() {
                   </div>
                 </div>
               )}
-            </div>
-            <div className="flex items-center justify-between gap-2 mt-5">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="checklist-modal"
+                  checked={formChecklist}
+                  onChange={e => setFormChecklist(e.target.checked)}
+                  className="w-4 h-4 accent-[#113366]"
+                />
+                <label
+                  htmlFor="checklist-modal"
+                  className="text-[10px] font-bold text-gray-500"
+                >
+                  Check List (abre pop-up com lista de tarefas)
+                </label>
+              </div>
+              {formChecklist && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={novoItemChecklist}
+                      onChange={e => setNovoItemChecklist(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          adicionarItemChecklistForm(novoItemChecklist);
+                        }
+                      }}
+                      placeholder="Novo item da lista"
+                      className="flex-1 text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => adicionarItemChecklistForm(novoItemChecklist)}
+                      className="px-3 py-2 text-[10px] font-bold text-white bg-[#113366] rounded-md hover:bg-[#0d2a52]"
+                    >
+                      Adicionar
+                    </button>
+                  </div>
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {formChecklistItens.map((item, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center gap-2 bg-gray-50 rounded-md px-2 py-1.5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={item.feito}
+                          onChange={e => {
+                            const copia = [...formChecklistItens];
+                            copia[i] = { ...copia[i], feito: e.target.checked };
+                            setFormChecklistItens(copia);
+                          }}
+                          className="w-4 h-4 accent-[#113366]"
+                        />
+                        <span
+                          className={`flex-1 text-[11px] ${
+                            item.feito
+                              ? "line-through text-gray-400"
+                              : "text-gray-700"
+                          }`}
+                        >
+                          {item.texto}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormChecklistItens(prev =>
+                              prev.filter((_, idx) => idx !== i)
+                            );
+                          }}
+                          className="text-gray-300 hover:text-red-500"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                    {formChecklistItens.length === 0 && (
+                      <p className="text-[10px] text-gray-400 italic">
+                        Nenhum item. Adicione acima.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -633,6 +820,101 @@ export default function Home() {
                   <Save size={13} /> Salvar
                 </button>
               </div>
+          </div>
+        </div>
+      )}
+
+      {popupChecklist !== null && itens[popupChecklist] && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-extrabold text-[#113366]">
+                Check List — {itens[popupChecklist].nome}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setPopupChecklist(null);
+                  setNovoItemPopup("");
+                }}
+                aria-label="Fechar"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {itens[popupChecklist].checklistItens.map((item, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-2 bg-gray-50 rounded-md px-3 py-2"
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.feito}
+                    onChange={() => alternarItemChecklist(popupChecklist, i)}
+                    className="w-4 h-4 accent-[#113366]"
+                  />
+                  <span
+                    className={`flex-1 text-sm ${
+                      item.feito
+                        ? "line-through text-gray-400"
+                        : "text-gray-700"
+                    }`}
+                  >
+                    {item.texto}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removerItemChecklist(popupChecklist, i)}
+                    className="text-gray-300 hover:text-red-500"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+              {itens[popupChecklist].checklistItens.length === 0 && (
+                <p className="text-sm text-gray-400 italic text-center py-4">
+                  Nenhum item. Adicione abaixo.
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-4">
+              <input
+                value={novoItemPopup}
+                onChange={e => setNovoItemPopup(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    adicionarItemChecklist(popupChecklist, novoItemPopup);
+                    setNovoItemPopup("");
+                  }
+                }}
+                placeholder="Novo item"
+                className="flex-1 text-sm text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  adicionarItemChecklist(popupChecklist, novoItemPopup);
+                  setNovoItemPopup("");
+                }}
+                className="px-3 py-2 text-xs font-bold text-white bg-[#113366] rounded-md hover:bg-[#0d2a52]"
+              >
+                Adicionar
+              </button>
+            </div>
+            <div className="flex justify-end mt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setPopupChecklist(null);
+                  setNovoItemPopup("");
+                }}
+                className="px-4 py-2 text-xs font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Fechar
+              </button>
             </div>
           </div>
         </div>
