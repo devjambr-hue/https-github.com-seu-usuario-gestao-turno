@@ -1,11 +1,13 @@
 import { DragEvent, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import {
+  Download,
   Edit2,
   GripVertical,
   Plus,
   Save,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -46,73 +48,77 @@ function padrao(): BotaoGrade[] {
   }));
 }
 
+function normalizarLista(dados: unknown): BotaoGrade[] {
+  if (!Array.isArray(dados)) return [];
+  return dados
+    .slice(0, MAX_BOTOES)
+    .map((item, i) => {
+      if (!item || typeof item !== "object") return null;
+      return {
+        nome:
+          typeof item.nome === "string" && item.nome.trim()
+            ? item.nome.trim().slice(0, 40)
+            : `Botão ${i + 1}`,
+        link:
+          typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
+        cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
+        alarme: item.alarme === true,
+        alarmeHorario:
+          typeof item.alarmeHorario === "string" &&
+          /^\d{2}:\d{2}$/.test(item.alarmeHorario.trim())
+            ? item.alarmeHorario.trim()
+            : "",
+        alarmeDias: Array.isArray(item.alarmeDias)
+          ? item.alarmeDias
+              .map((d: unknown) => Number(d))
+              .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+          : [0, 1, 2, 3, 4, 5, 6],
+        alarmeDisparadoEm:
+          typeof item.alarmeDisparadoEm === "string"
+            ? item.alarmeDisparadoEm.trim().slice(0, 10)
+            : "",
+        checklist: item.checklist === true,
+        checklistItens: Array.isArray(item.checklistItens)
+          ? item.checklistItens
+              .filter(
+                (x: unknown): x is { texto: string; feito: boolean } =>
+                  !!x && typeof x === "object"
+              )
+              .map((x: { texto: string; feito: boolean }) => ({
+                texto:
+                  typeof x.texto === "string"
+                    ? x.texto.trim().slice(0, 80)
+                    : "",
+                feito: x.feito === true,
+              }))
+              .filter((x: { texto: string; feito: boolean }) => x.texto !== "")
+          : [],
+        trilha: item.trilha === true,
+        trilhaItens: Array.isArray(item.trilhaItens)
+          ? item.trilhaItens
+              .filter((x: unknown): x is Record<string, unknown> => !!x && typeof x === "object")
+              .map((x: Record<string, unknown>) => {
+                const titulo =
+                  typeof x.titulo === "string" ? x.titulo.trim().slice(0, 120)
+                  : typeof x.texto === "string" ? x.texto.trim().slice(0, 120)
+                  : "";
+                const tipo = x.tipo === "link" || x.tipo === "pdf" ? x.tipo : "texto";
+                const url = typeof x.url === "string" ? x.url.trim().slice(0, 500) : "";
+                return { titulo, feito: x.feito === true, tipo: tipo as "texto" | "link" | "pdf", url };
+              })
+              .filter((x: { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }) => x.titulo !== "" || x.url !== "")
+          : [],
+      } as BotaoGrade;
+    })
+    .filter((x): x is BotaoGrade => x !== null);
+}
+
 function carregar(): BotaoGrade[] {
   try {
     const bruto = localStorage.getItem(STORAGE_KEY);
     if (!bruto) return padrao();
     const dados = JSON.parse(bruto);
-    if (!Array.isArray(dados)) return padrao();
-    const lista = dados
-      .slice(0, MAX_BOTOES)
-      .map((item, i) => {
-        if (!item || typeof item !== "object") return null;
-        return {
-          nome:
-            typeof item.nome === "string" && item.nome.trim()
-              ? item.nome.trim().slice(0, 40)
-              : `Botão ${i + 1}`,
-          link:
-            typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
-          cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
-          alarme: item.alarme === true,
-          alarmeHorario:
-            typeof item.alarmeHorario === "string" &&
-            /^\d{2}:\d{2}$/.test(item.alarmeHorario.trim())
-              ? item.alarmeHorario.trim()
-              : "",
-          alarmeDias: Array.isArray(item.alarmeDias)
-            ? item.alarmeDias
-                .map((d: unknown) => Number(d))
-                .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
-            : [0, 1, 2, 3, 4, 5, 6],
-          alarmeDisparadoEm:
-            typeof item.alarmeDisparadoEm === "string"
-              ? item.alarmeDisparadoEm.trim().slice(0, 10)
-              : "",
-          checklist: item.checklist === true,
-          checklistItens: Array.isArray(item.checklistItens)
-            ? item.checklistItens
-                .filter(
-                  (x: unknown): x is { texto: string; feito: boolean } =>
-                    !!x && typeof x === "object"
-                )
-                .map((x: { texto: string; feito: boolean }) => ({
-                  texto:
-                    typeof x.texto === "string"
-                      ? x.texto.trim().slice(0, 80)
-                      : "",
-                  feito: x.feito === true,
-                }))
-                .filter((x: { texto: string; feito: boolean }) => x.texto !== "")
-            : [],
-          trilha: item.trilha === true,
-          trilhaItens: Array.isArray(item.trilhaItens)
-            ? item.trilhaItens
-                .filter((x: unknown): x is Record<string, unknown> => !!x && typeof x === "object")
-                .map((x: Record<string, unknown>) => {
-                  const titulo =
-                    typeof x.titulo === "string" ? x.titulo.trim().slice(0, 120)
-                    : typeof x.texto === "string" ? x.texto.trim().slice(0, 120)
-                    : "";
-                  const tipo = x.tipo === "link" || x.tipo === "pdf" ? x.tipo : "texto";
-                  const url = typeof x.url === "string" ? x.url.trim().slice(0, 500) : "";
-                  return { titulo, feito: x.feito === true, tipo: tipo as "texto" | "link" | "pdf", url };
-                })
-                .filter((x: { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }) => x.titulo !== "" || x.url !== "")
-            : [],
-        } as BotaoGrade;
-      })
-      .filter((x): x is BotaoGrade => x !== null);
+    const lista = normalizarLista(dados);
     return lista.length ? lista : padrao();
   } catch {
     return padrao();
@@ -193,6 +199,7 @@ export default function Home() {
   itensRef.current = itens;
   const arrastando = useRef<number | null>(null);
   const houveArrasto = useRef(false);
+  const inputArquivoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     salvar(itens);
@@ -347,6 +354,67 @@ export default function Home() {
       return [...prev, ...novos];
     });
     toast.success(`${q} botão(ões) criado(s).`);
+  }
+
+  function exportarModelo() {
+    try {
+      const payload = {
+        tipo: "james-controle-turno-home",
+        versao: 1,
+        exportadoEm: new Date().toISOString(),
+        botoes: itens,
+      };
+      const texto = JSON.stringify(payload, null, 2);
+      const blob = new Blob([texto], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      a.href = url;
+      a.download = `modelo-controle-james-${stamp}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Modelo exportado em .txt.");
+    } catch {
+      toast.error("Não foi possível exportar o modelo.");
+    }
+  }
+
+  async function importarModelo(arquivo: File) {
+    try {
+      const texto = await arquivo.text();
+      const dados = JSON.parse(texto);
+      const origem = Array.isArray(dados)
+        ? dados
+        : Array.isArray(dados?.botoes)
+          ? dados.botoes
+          : Array.isArray(dados?.itens)
+            ? dados.itens
+            : Array.isArray(dados?.data)
+              ? dados.data
+              : null;
+      if (!origem) {
+        toast.error("Arquivo inválido: não encontrei a lista de botões.");
+        return;
+      }
+      const lista = normalizarLista(origem);
+      if (!lista.length) {
+        toast.error("Nenhum botão válido encontrado no arquivo.");
+        return;
+      }
+      setItens(lista);
+      setDispensados(new Set());
+      setPopupAlarme(null);
+      setPopupChecklist(null);
+      setPopupTrilha(null);
+      setEditando(null);
+      toast.success(`Modelo importado: ${lista.length} botão(ões).`);
+    } catch {
+      toast.error("Não foi possível importar. Use um .txt/.json exportado pelo JAMES.");
+    } finally {
+      if (inputArquivoRef.current) inputArquivoRef.current.value = "";
+    }
   }
 
   function fecharPopup() {
@@ -604,22 +672,50 @@ export default function Home() {
         <p className="text-[11px] text-gray-400 max-w-xs text-right">
           Arraste os botões para reordenar. Clique no lápis para editar.
         </p>
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min={1}
-            max={MAX_BOTOES - itens.length}
-            value={qtdCriar}
-            onChange={e => setQtdCriar(Number(e.target.value) || 1)}
-            className="w-16 text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
-          />
+        <div className="flex flex-wrap items-center gap-2 justify-end">
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={MAX_BOTOES - itens.length}
+              value={qtdCriar}
+              onChange={e => setQtdCriar(Number(e.target.value) || 1)}
+              className="w-16 text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => criarVarios(qtdCriar)}
+              className="px-3 py-1.5 text-xs font-bold text-white bg-[#113366] rounded-md hover:bg-[#0d2a52]"
+            >
+              Criar botões
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => criarVarios(qtdCriar)}
-            className="px-3 py-1.5 text-xs font-bold text-white bg-[#113366] rounded-md hover:bg-[#0d2a52]"
+            onClick={exportarModelo}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#113366] bg-white border border-[#dce4ed] rounded-md hover:border-[#ee4d2d] hover:text-[#ee4d2d]"
+            title="Salvar todos os botões, links e informações em .txt"
           >
-            Criar botões
+            <Download size={13} /> Salvar modelo (.txt)
           </button>
+          <button
+            type="button"
+            onClick={() => inputArquivoRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#ee4d2d] rounded-md hover:bg-[#d94226]"
+            title="Importar modelo de controle (.txt/.json)"
+          >
+            <Upload size={13} /> Importar modelo
+          </button>
+          <input
+            ref={inputArquivoRef}
+            type="file"
+            accept=".txt,.json,text/plain,application/json"
+            className="hidden"
+            onChange={e => {
+              const f = e.target.files?.[0];
+              if (f) void importarModelo(f);
+            }}
+          />
         </div>
       </div>
 
