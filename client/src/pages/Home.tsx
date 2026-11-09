@@ -403,13 +403,15 @@ export default function Home() {
         toast.error("Nenhum botão válido encontrado no arquivo.");
         return;
       }
-      setItens(lista);
+      salvar(lista);
+      itensRef.current = lista;
+      setItens([...lista]);
       setDispensados(new Set());
       setPopupAlarme(null);
       setPopupChecklist(null);
       setPopupTrilha(null);
       setEditando(null);
-      toast.success(`Modelo importado: ${lista.length} botão(ões).`);
+      toast.success(`Modelo importado e aplicado: ${lista.length} botão(ões).`);
     } catch {
       toast.error("Não foi possível importar. Use um .txt/.json exportado pelo JAMES.");
     } finally {
