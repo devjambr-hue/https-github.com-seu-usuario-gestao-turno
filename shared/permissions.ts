@@ -120,8 +120,8 @@ function percorreArvore(
 let cacheCatalogo: LinhaAcesso[] | null = null;
 
 /**
- * Toda rota que entra na matriz, na ordem do menu: DASHBOARD → árvore do
- * GESTÃO → TOOLS (SKU HUNTER) → SOBRE → CONFIGURAÇÕES (gestão da plataforma).
+ * Toda rota que entra na matriz, na ordem do menu: árvore do GESTÃO → TOOLS
+ * (SKU HUNTER) → SOBRE → CONFIGURAÇÕES (gestão da plataforma).
  *
  * Preferências fica de fora de propósito: é toast, não tem rota — a matriz
  * só governa telas. O catálogo é fixo (árvore de gestão + destinos de topo),
@@ -129,9 +129,7 @@ let cacheCatalogo: LinhaAcesso[] | null = null;
  */
 export function catalogoAcessos(): LinhaAcesso[] {
   if (cacheCatalogo) return cacheCatalogo;
-  const linhas: LinhaAcesso[] = [
-    { path: "/dashboard", label: "DASHBOARD", profundidade: 0 },
-  ];
+  const linhas: LinhaAcesso[] = [];
   percorreArvore(managementItems, 0, linhas);
   linhas.push({ path: "/", label: "SKU HUNTER", profundidade: 0 });
   linhas.push({ path: "/sobre", label: "SOBRE", profundidade: 0 });

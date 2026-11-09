@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  LayoutDashboard,
   LogOut,
   Menu,
   Search,
@@ -30,11 +29,6 @@ import { useAccess } from "@/contexts/AccessContext";
 import AccessDenied from "./AccessDenied";
 import PerfilSwitcher from "./PerfilSwitcher";
 
-const itemDashboard = {
-  label: "DASHBOARD",
-  icon: LayoutDashboard,
-  path: "/dashboard",
-};
 const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
 
 /*
@@ -45,13 +39,13 @@ const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
  *
  * As listas abaixo já são lidas pelas duas navegações, então boa parte da
  * alteração é automática:
- *   - `navBarraAbertura` → DASHBOARD na barra superior e na lateral;
+ *   - `navBarraAbertura` → itens antes do menu GESTÃO (vazio neste módulo);
  *   - `itensTools`       → grupo TOOLS das duas;
  *   - `managementItems` (shared/management.ts) → GESTÃO das duas.
  *
  * O que NÃO é compartilhado e precisa ser espelhado na mão, sempre:
  *   - a SEQUÊNCIA dos grupos. A barra superior monta
- *     DASHBOARD → GESTÃO → TOOLS → SOBRE → CONFIGURAÇÕES; o `SideNav`
+ *     GESTÃO → TOOLS → SOBRE → CONFIGURAÇÕES; o `SideNav`
  *     monta a mesma sequência. Grupo novo entra na lateral na mesma
  *     posição;
  *   - SOBRE e CONFIGURAÇÕES — são rota (`/sobre` e `/plataforma`, este
@@ -76,10 +70,13 @@ const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
 /**
  * Começo da navegação: o que aparece antes do menu GESTÃO.
  *
- * Só DASHBOARD — SKU HUNTER foi para dentro do menu TOOLS. As duas barras
- * leem esta mesma lista, então a ordem troca em um lugar só.
+ * Vazio neste módulo: o DASHBOARD foi removido e o SKU HUNTER já tinha ido
+ * para dentro do menu TOOLS. A lista continua existindo porque as duas
+ * barras leem daqui — se algum item voltar a abrir a navegação, entra nesta
+ * lista e aparece nas duas de uma vez.
  */
-const navBarraAbertura = [itemDashboard];
+const navBarraAbertura: { label: string; icon: typeof Boxes; path: string }[] =
+  [];
 
 /**
  * O que existe dentro do menu TOOLS.
@@ -160,17 +157,15 @@ function ManagementSubtree({
  * A tela pedida é a que a navegação marca como ativa.
  *
  * "/" e "" são a mesma rota: o wouter devolve string vazia na raiz, e sem
- * esse trato DASHBOARD e SKU HUNTER nunca acendem logo depois de abrir o
- * app. Serve as duas barras — superior e lateral — para o "ativo" não poder
- * divergir entre elas.
+ * esse trato nenhum item acende logo depois de abrir o app. Serve as duas
+ * barras — superior e lateral — para o "ativo" não poder divergir entre elas.
  */
 function eRotaAtiva(currentPath: string, path: string): boolean {
   return currentPath === path || (path === "/" && currentPath === "");
 }
 
 function getActiveLabel(currentPath: string): string {
-  if (currentPath === "/dashboard") return "DASHBOARD";
-  if (currentPath === "/") return "SKU HUNTER";
+  if (currentPath === "/") return "PLANO DE INVENTÁRIO";
   if (currentPath === "/sobre") return "SOBRE";
   if (currentPath === "/plataforma") return "GESTÃO DA PLATAFORMA";
   return findManagementPage(currentPath)?.label ?? "GESTÃO";
@@ -264,13 +259,12 @@ function TopNav({
    *
    * Antes, GESTÃO e TOOLS só fechavam no clique no próprio gatilho ou
    * depois de escolher um item dentro deles. Qualquer outro clique — em
-   * DASHBOARD, em SOBRE, no cabeçalho, no conteúdo da página — deixava o
-   * dropdown aberto por cima da tela, e a única forma de fechar era voltar
-   * nele.
+   * SOBRE, no cabeçalho, no conteúdo da página — deixava o dropdown aberto
+   * por cima da tela, e a única forma de fechar era voltar nele.
    *
    * Cada gavetão é medido por conta própria, e não pela barra inteira: se
-   * a medida fosse da barra, clicar em DASHBOARD com o GESTÃO aberto
-   * manteria ele aberto, porque DASHBOARD está dentro da barra.
+   * a medida fosse da barra, clicar em SOBRE com o GESTÃO aberto manteria
+   * ele aberto, porque SOBRE está dentro da barra.
    *
    * `pointerdown` e não `click`: fecha no momento em que o cursor ou o dedo
    * desaba fora, antes do clique efetivar — assim um item que navega já
@@ -316,12 +310,12 @@ function TopNav({
 
   /**
    * O botão de uma tela com rota. Vem como função porque aparece em dois
-   * lugares — DASHBOARD antes do GESTÃO, SKU HUNTER dentro do TOOLS — e
-   * repetir o JSX faria o ícone e a marcação de "ativo" mudarem em um só.
+   * lugares — na abertura da barra (quando houver item antes do GESTÃO) e
+   * dentro do TOOLS — e repetir o JSX faria o ícone e a marcação de "ativo"
+   * mudarem em um só.
    *
-   * Fecha o menu TOOLS junto. Para DASHBOARD isso não faz efeito, porque o
-   * menu nem está aberto; para SKU HUNTER é o que deixa ele fechado depois do
-   * clique, igual ao que o GESTÃO já faz.
+   * Fecha o menu TOOLS junto, para o item escolhido não deixar o gavetão
+   * aberto depois do clique, igual ao que o GESTÃO já faz.
    */
   const botaoDeRota = (item: { label: string; path: string }) => (
     <button
@@ -454,7 +448,7 @@ function TopNav({
           )}
 
           {/* SOBRE virou página: era toast enquanto a rota não existia.
-              Navega direto, sem dropdown — igual a DASHBOARD. */}
+              Navega direto, sem dropdown. */}
           {mostraSobre && (
             <button
               className={rotaAtiva("/sobre") ? "active" : ""}
@@ -620,15 +614,16 @@ function SideNav({
 
       <nav className="side-links" aria-label="Navegação lateral">
         {/*
-            Mesma organização da barra superior, na mesma ordem: DASHBOARD,
-            GESTÃO, TOOLS (com SKU HUNTER dentro) e, por último, SOBRE. Vem
-            das mesmas listas — `navBarraAbertura` e `itensTools` —, então
+            Mesma organização da barra superior, na mesma ordem: GESTÃO,
+            TOOLS (com SKU HUNTER dentro) e, por último, SOBRE. Vem das
+            mesmas listas — `navBarraAbertura` e `itensTools` —, então
             trocar a ordem em cima troca aqui também.
 
-            O rótulo "Análise" saiu junto: ele agrupava DASHBOARD e SKU
-            HUNTER lado a lado, e essa paração não existe mais. Ele ficaria
-            apontando para uma tela só, enquanto GESTÃO, TOOLS e SOBRE
-            ficariam sem grupo nenhum — o padrão do site não tem rótulo.
+            O rótulo "Análise" saiu junto com o DASHBOARD: ele agrupava
+            DASHBOARD e SKU HUNTER lado a lado, e essa separação não existe
+            mais. Ele ficaria apontando para uma tela só, enquanto GESTÃO,
+            TOOLS e SOBRE ficariam sem grupo nenhum — o padrão do site não
+            tem rótulo.
         */}
         {navVisivel.map(item => {
           const Icon = item.icon;

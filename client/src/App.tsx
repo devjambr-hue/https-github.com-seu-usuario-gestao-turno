@@ -26,7 +26,6 @@ function Router() {
     <Switch>
       {/* O Plano de Inventário é a tela de entrada do módulo. */}
       <Route path={"/"} component={PlanoInventario} />
-      <Route path={"/dashboard"} component={PlanoInventario} />
       <Route path={"/gestao/turnos"} component={PlanoInventario} />
       <Route
         path={"/gestao/turnos/plano-inventario"}
