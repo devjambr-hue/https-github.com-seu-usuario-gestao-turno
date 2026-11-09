@@ -5,7 +5,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { KeyRound, Loader2, Lock } from "lucide-react";
+import { KeyRound, Loader2, Lock, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Brand } from "@/components/AppLayout";
 import { useAccess } from "@/contexts/AccessContext";
@@ -15,6 +15,7 @@ import {
   pareceChave,
   validarChaveApi,
 } from "@/lib/apiKey";
+import { solicitarAcesso, verificarEmailLiberado } from "@/lib/acessoSolicitacao";
 
 /**
  * Porta de entrada da plataforma.
@@ -34,10 +35,14 @@ import {
  * existe menu, rota nem conteúdo para mostrar.
  */
 export default function AccessGate() {
-  const { config, identificar, bloqueio } = useAccess();
+  const { config, identificar, identificarAprovado, bloqueio } = useAccess();
   const [valor, setValor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [validando, setValidando] = useState(false);
+  const [mostrarSolicitacao, setMostrarSolicitacao] = useState(false);
+  const [nomeSolicitacao, setNomeSolicitacao] = useState("");
+  const [motivoSolicitacao, setMotivoSolicitacao] = useState("");
+  const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false);
 
   /** Já tentou a chave da URL nesta montagem (evita laço no StrictMode). */
   const chaveDaUrlTratada = useRef(false);
@@ -129,15 +134,50 @@ export default function AccessGate() {
       return;
     }
 
-    if (!identificar(digitado)) {
-      setErro(
-        `Acesso negado: informe um e-mail do domínio @${config.dominio} ou uma chave de API. Outros domínios não são aceitos.`
-      );
+    if (identificar(digitado)) {
+      setErro(null);
+      toast(`Acesso liberado para ${digitado.toLowerCase()}.`);
       return;
     }
 
-    setErro(null);
-    toast(`Acesso liberado para ${digitado.toLowerCase()}.`);
+    setValidando(true);
+    const liberado = await verificarEmailLiberado(digitado);
+    setValidando(false);
+    if (liberado) {
+      identificarAprovado(digitado, "acesso liberado por aprovação do root");
+      setErro(null);
+      toast(`Acesso liberado para ${digitado.toLowerCase()}.`);
+      return;
+    }
+
+    setErro(
+      `Acesso negado: e-mail fora do domínio @${config.dominio} e sem liberação aprovada. Você pode solicitar acesso abaixo.`
+    );
+    setMostrarSolicitacao(true);
+  };
+
+  const enviarSolicitacao = async (evento: FormEvent) => {
+    evento.preventDefault();
+    const email = valor.trim().toLowerCase();
+    if (!email) {
+      toast.error("Informe o e-mail para solicitar acesso.");
+      return;
+    }
+    setEnviandoSolicitacao(true);
+    const r = await solicitarAcesso({
+      email,
+      nome: nomeSolicitacao,
+      motivo: motivoSolicitacao,
+    });
+    setEnviandoSolicitacao(false);
+    if (!r.ok) {
+      toast.error(r.erro ?? "Não foi possível enviar a solicitação.");
+      return;
+    }
+    toast.success("Solicitação enviada. Aguarde a liberação pelo root/programador.");
+    setNomeSolicitacao("");
+    setMotivoSolicitacao("");
+    setMostrarSolicitacao(false);
   };
 
   const mensagem = erro ?? bloqueio;
@@ -214,9 +254,53 @@ export default function AccessGate() {
           </code>
         </p>
 
+        <div className="mt-5 border-t border-[#e7edf5] pt-4">
+          <button
+            type="button"
+            onClick={() => setMostrarSolicitacao(v => !v)}
+            className="text-[11px] font-bold text-[#113366] underline underline-offset-2 hover:text-[#ee4d2d]"
+          >
+            {mostrarSolicitacao ? "Fechar solicitação de acesso" : "Solicitar acesso"}
+          </button>
+          {mostrarSolicitacao && (
+            <form onSubmit={enviarSolicitacao} className="mt-3 space-y-2 text-left">
+              <p className="text-[10px] text-[#5f6f86]">
+                Informe o e-mail (pode ser fictício para identificação interna). A liberação será feita no acesso root/programador.
+              </p>
+              <input
+                value={valor}
+                onChange={evento => setValor(evento.target.value)}
+                placeholder="E-mail para solicitar acesso"
+                className="h-[36px] w-full rounded-lg border border-[#dce4ed] bg-white px-3 text-sm text-[#113366] outline-none focus:border-[#ee4d2d]"
+              />
+              <input
+                value={nomeSolicitacao}
+                onChange={e => setNomeSolicitacao(e.target.value)}
+                placeholder="Nome (opcional)"
+                className="h-[36px] w-full rounded-lg border border-[#dce4ed] bg-white px-3 text-sm text-[#113366] outline-none focus:border-[#ee4d2d]"
+              />
+              <textarea
+                value={motivoSolicitacao}
+                onChange={e => setMotivoSolicitacao(e.target.value)}
+                placeholder="Motivo/observação (opcional)"
+                rows={2}
+                className="w-full rounded-lg border border-[#dce4ed] bg-white px-3 py-2 text-sm text-[#113366] outline-none focus:border-[#ee4d2d]"
+              />
+              <button
+                type="submit"
+                disabled={enviandoSolicitacao}
+                className="construction-primary inline-flex h-[36px] items-center gap-2 rounded-lg px-4 text-[11px] font-bold disabled:opacity-70"
+              >
+                {enviandoSolicitacao ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                Enviar solicitação
+              </button>
+            </form>
+          )}
+        </div>
+
         <p className="construction-note mt-5">
           Gestores principais confirmados e a conta root já estão cadastrados;
-          dentro do domínio, o seu e-mail define o perfil de acesso.
+          e-mails do domínio ou liberados por aprovação do root podem entrar.
         </p>
       </section>
     </main>

@@ -39,6 +39,8 @@ export const GESTORES_PADRAO = [
 
 /** Rota do histórico de uso (restrita a gestor/root pela matriz). */
 export const CAMINHO_LOGS = "/logs";
+/** Gestão de acessos/solicitações (restrita ao root/programador). */
+export const CAMINHO_ACESSOS = "/acessos";
 
 /** Cabeçalho que carrega a identificação declarada nas chamadas à API. */
 export const IDENTIDADE_HEADER = "x-user-email";
@@ -137,6 +139,11 @@ export function catalogoAcessos(): LinhaAcesso[] {
     label: "LOGS DE USUÁRIO",
     profundidade: 0,
   });
+  linhas.push({
+    path: CAMINHO_ACESSOS,
+    label: "GESTÃO DE ACESSOS",
+    profundidade: 0,
+  });
   cacheCatalogo = linhas;
   return linhas;
 }
@@ -150,7 +157,13 @@ export function catalogoAcessos(): LinhaAcesso[] {
  * `operador`: é registro de auditoria, não tela do dia a dia.
  */
 export function permissaoPadrao(perfil: Perfil, path: string): PermissaoAcesso {
-  if (perfil === "root" || perfil === "gestor") {
+  if (perfil === "root") {
+    return { ver: true, acessar: true };
+  }
+  if (path === CAMINHO_ACESSOS) {
+    return { ver: false, acessar: false };
+  }
+  if (perfil === "gestor") {
     return { ver: true, acessar: true };
   }
   const restrito = path === CAMINHO_LOGS;

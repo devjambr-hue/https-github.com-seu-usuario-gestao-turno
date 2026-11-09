@@ -28,6 +28,7 @@ import {
 import { managementItems, type ManagementNode } from "@shared/management";
 import { limparChaveDaUrl } from "@/lib/apiKey";
 import { registrarLog } from "@/lib/logs";
+import { verificarEmailLiberado } from "@/lib/acessoSolicitacao";
 
 /**
  * Identificação e permissões na ponta do cliente.
@@ -65,6 +66,8 @@ interface AccessContextType {
     metodo?: "email" | "chave",
     detalhe?: string
   ) => boolean;
+  /** Identifica um e-mail liberado por aprovação do root (pode ser fora do domínio). */
+  identificarAprovado: (email: string, detalhe?: string) => void;
   sair: () => void;
   trocarPerfil: (perfil: Perfil) => void;
   podeVer: (path: string) => boolean;
@@ -101,6 +104,8 @@ function apagarChave(chave: string): void {
   }
 }
 
+const IDENTIDADE_APROVADA_KEY = "smart-inventory-identidade-aprovada";
+
 export const AccessProvider = ({ children }: { children: ReactNode }) => {
   const consulta = isGasRuntime
     ? useQuery({
@@ -123,8 +128,12 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       : null;
   });
   const [bloqueio, setBloqueio] = useState<string | null>(null);
+  const [aprovadoExterno, setAprovadoExterno] = useState<boolean>(
+    () => lerChave(IDENTIDADE_APROVADA_KEY) === "1"
+  );
 
-  const papel = identidade ? papelDoEmail(identidade, config) : null;
+  const papelBase = identidade ? papelDoEmail(identidade, config) : null;
+  const papel: Papel | null = papelBase ?? (identidade && aprovadoExterno ? "usuario" : null);
   const perfisDisponiveis = papel ? perfisPermitidos(papel) : [];
 
   // Chave da URL some da barra de endereços assim que a pessoa já está
@@ -133,17 +142,33 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
     if (identidade) limparChaveDaUrl();
   }, [identidade]);
 
-  // Identificação antiga que não passa mais na porta (domínio trocou ou o
-  // e-mail saiu das listas): apaga e devolve a pessoa à tela de entrada
-  // explicando o motivo — sem esse passo o app ficaria montado sem papel.
+  // Identificação antiga que não passa mais na porta: apaga e devolve à tela
+  // de entrada. Exceção: e-mail liberado por aprovação do root (pode ser fora
+  // do domínio) — valida em segundo plano e revoga se não estiver mais liberado.
   useEffect(() => {
-    if (!identidade || papelDoEmail(identidade, config)) return;
+    if (!identidade) return;
+    if (papelDoEmail(identidade, config)) return;
+    if (aprovadoExterno) {
+      let ativo = true;
+      void verificarEmailLiberado(identidade).then(ok => {
+        if (!ativo) return;
+        if (ok) return;
+        apagarChave(IDENTIDADE_STORAGE_KEY);
+        apagarChave(IDENTIDADE_APROVADA_KEY);
+        setAprovadoExterno(false);
+        setBloqueio("Sua liberação de acesso não está mais ativa. Solicite acesso novamente.");
+        setIdentidade(null);
+      });
+      return () => {
+        ativo = false;
+      };
+    }
     apagarChave(IDENTIDADE_STORAGE_KEY);
     setBloqueio(
       `Seu e-mail não é mais aceito no domínio @${config.dominio}. Informe outro e-mail para entrar.`
     );
     setIdentidade(null);
-  }, [identidade, config]);
+  }, [identidade, config, aprovadoExterno]);
 
   const perfil: Perfil | null =
     perfilSalvo && perfisDisponiveis.includes(perfilSalvo)
@@ -160,6 +185,8 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       if (!papelDoEmail(email, config)) return false;
       setIdentidade(email);
       setBloqueio(null);
+      setAprovadoExterno(false);
+      apagarChave(IDENTIDADE_APROVADA_KEY);
       escreverChave(IDENTIDADE_STORAGE_KEY, email);
       void registrarLog(
         metodo === "chave" ? "login_chave" : "login_email",
@@ -170,12 +197,25 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
     [config]
   );
 
+  const identificarAprovado = useCallback((digitado: string, detalhe?: string) => {
+    const email = digitado.trim().toLowerCase();
+    if (!email) return;
+    setIdentidade(email);
+    setBloqueio(null);
+    setAprovadoExterno(true);
+    escreverChave(IDENTIDADE_STORAGE_KEY, email);
+    escreverChave(IDENTIDADE_APROVADA_KEY, "1");
+    void registrarLog("login_email", { email, detalhe: detalhe ?? "acesso liberado por aprovação do root" });
+  }, []);
+
   const sair = useCallback(() => {
     if (identidade) void registrarLog("saida", { email: identidade });
     apagarChave(IDENTIDADE_STORAGE_KEY);
     apagarChave(PERFIL_STORAGE_KEY);
+    apagarChave(IDENTIDADE_APROVADA_KEY);
     setBloqueio(null);
     setPerfilSalvo(null);
+    setAprovadoExterno(false);
     setIdentidade(null);
   }, [identidade]);
 
@@ -208,6 +248,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       perfisDisponiveis,
       bloqueio,
       identificar,
+      identificarAprovado,
       sair,
       trocarPerfil,
       podeVer,
@@ -224,6 +265,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       perfisDisponiveis,
       bloqueio,
       identificar,
+      identificarAprovado,
       sair,
       trocarPerfil,
       podeVer,
