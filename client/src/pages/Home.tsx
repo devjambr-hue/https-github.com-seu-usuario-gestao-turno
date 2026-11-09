@@ -1,3 +1,192 @@
+import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import { Edit2, ExternalLink, Save, X } from "lucide-react";
+import { toast } from "sonner";
+
+const STORAGE_KEY = "home-grade-botoes-v1";
+const COLUNAS = 6;
+const LINHAS = 5;
+const TOTAL = COLUNAS * LINHAS;
+
+interface BotaoGrade {
+  nome: string;
+  link: string;
+}
+
+function padrao(): BotaoGrade[] {
+  return Array.from({ length: TOTAL }, (_, i) => ({
+    nome: `Botão ${i + 1}`,
+    link: "",
+  }));
+}
+
+function carregar(): BotaoGrade[] {
+  try {
+    const bruto = localStorage.getItem(STORAGE_KEY);
+    if (!bruto) return padrao();
+    const dados = JSON.parse(bruto);
+    if (!Array.isArray(dados)) return padrao();
+    const resultado: BotaoGrade[] = padrao();
+    for (let i = 0; i < TOTAL; i++) {
+      const item = dados[i];
+      if (item && typeof item === "object") {
+        resultado[i] = {
+          nome:
+            typeof item.nome === "string" && item.nome.trim()
+              ? item.nome.trim().slice(0, 40)
+              : resultado[i].nome,
+          link:
+            typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
+        };
+      }
+    }
+    return resultado;
+  } catch {
+    return padrao();
+  }
+}
+
+function salvar(lista: BotaoGrade[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+  } catch {
+    // storage indisponível: a grade segue em memória nesta sessão
+  }
+}
+
+function ehExterno(link: string) {
+  return /^https?:\/\//i.test(link);
+}
+
 export default function Home() {
-  return <main className="page-shell max-w-[1400px] mx-auto px-4 sm:px-8 py-8" />;
+  const [, navigate] = useLocation();
+  const [itens, setItens] = useState<BotaoGrade[]>(carregar);
+  const [editando, setEditando] = useState<number | null>(null);
+  const [formNome, setFormNome] = useState("");
+  const [formLink, setFormLink] = useState("");
+
+  useEffect(() => {
+    salvar(itens);
+  }, [itens]);
+
+  function abrirEdicao(indice: number) {
+    setEditando(indice);
+    setFormNome(itens[indice].nome);
+    setFormLink(itens[indice].link);
+  }
+
+  function fecharEdicao() {
+    setEditando(null);
+    setFormNome("");
+    setFormLink("");
+  }
+
+  function confirmarEdicao() {
+    if (editando === null) return;
+    const nome = formNome.trim().slice(0, 40) || `Botão ${editando + 1}`;
+    const link = formLink.trim().slice(0, 500);
+    setItens(prev => {
+      const copia = [...prev];
+      copia[editando] = { nome, link };
+      return copia;
+    });
+    fecharEdicao();
+    toast.success("Botão atualizado.");
+  }
+
+  function clicarBotao(indice: number) {
+    const item = itens[indice];
+    if (!item.link) {
+      toast("Defina um link neste botão antes de abrir.");
+      return;
+    }
+    if (ehExterno(item.link)) {
+      window.open(item.link, "_blank", "noopener,noreferrer");
+    } else {
+      navigate(item.link);
+    }
+  }
+
+  return (
+    <main className="page-shell max-w-[1400px] mx-auto px-4 sm:px-8 py-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+        {itens.map((item, indice) => {
+          const emEdicao = editando === indice;
+          return (
+            <div
+              key={indice}
+              className="relative bg-white border border-[#edf0f4] rounded-xl shadow-sm overflow-hidden"
+            >
+              {emEdicao ? (
+                <div className="p-3 space-y-2">
+                  <input
+                    autoFocus
+                    value={formNome}
+                    onChange={e => setFormNome(e.target.value)}
+                    placeholder="Nome do botão"
+                    className="w-full text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
+                  />
+                  <input
+                    value={formLink}
+                    onChange={e => setFormLink(e.target.value)}
+                    placeholder="Link (interno ou http…)"
+                    className="w-full text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={confirmarEdicao}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold text-white bg-[#ee4d2d] rounded-md hover:bg-[#d94226]"
+                    >
+                      <Save size={11} /> Salvar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={fecharEdicao}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
+                    >
+                      <X size={11} /> Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => clicarBotao(indice)}
+                  className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center hover:bg-[#fff7f5] transition-colors"
+                >
+                  <span className="text-xs font-bold text-[#113366] leading-tight">
+                    {item.nome}
+                  </span>
+                  {item.link ? (
+                    <span className="text-[9px] text-gray-400 truncate max-w-full">
+                      {item.link}
+                    </span>
+                  ) : (
+                    <span className="text-[9px] text-gray-300 italic">
+                      sem link
+                    </span>
+                  )}
+                </button>
+              )}
+              {!emEdicao && (
+                <button
+                  type="button"
+                  onClick={() => abrirEdicao(indice)}
+                  aria-label={`Editar ${item.nome}`}
+                  className="absolute top-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-[#ee4d2d] hover:bg-[#fff2ee]"
+                >
+                  <Edit2 size={12} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-[11px] text-gray-400">
+        Clique no ícone de lápis para editar o nome e o link de cada botão.
+        Links internos (ex.: /logs) abrem no app; links http abrem em nova aba.
+      </p>
+    </main>
+  );
 }
