@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
+import { DragEvent, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { Edit2, ExternalLink, Save, X } from "lucide-react";
+import {
+  Edit2,
+  GripVertical,
+  Save,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 const STORAGE_KEY = "home-grade-botoes-v1";
@@ -11,12 +16,14 @@ const TOTAL = COLUNAS * LINHAS;
 interface BotaoGrade {
   nome: string;
   link: string;
+  cor: string;
 }
 
 function padrao(): BotaoGrade[] {
   return Array.from({ length: TOTAL }, (_, i) => ({
     nome: `Botão ${i + 1}`,
     link: "",
+    cor: "",
   }));
 }
 
@@ -37,6 +44,7 @@ function carregar(): BotaoGrade[] {
               : resultado[i].nome,
           link:
             typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
+          cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
         };
       }
     }
@@ -58,12 +66,40 @@ function ehExterno(link: string) {
   return /^https?:\/\//i.test(link);
 }
 
+/** Decide a cor do texto com base no fundo (contraste simples). */
+function corTexto(hex: string): string {
+  const limpo = hex.replace("#", "");
+  if (limpo.length !== 6) return "#113366";
+  const r = parseInt(limpo.slice(0, 2), 16);
+  const g = parseInt(limpo.slice(2, 4), 16);
+  const b = parseInt(limpo.slice(4, 6), 16);
+  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminancia > 0.6 ? "#113366" : "#ffffff";
+}
+
+const PALETA = [
+  "",
+  "#ffffff",
+  "#ee4d2d",
+  "#113366",
+  "#4f8ac9",
+  "#10b981",
+  "#f59e0b",
+  "#7c3aed",
+  "#ef4444",
+  "#64748b",
+];
+
 export default function Home() {
   const [, navigate] = useLocation();
   const [itens, setItens] = useState<BotaoGrade[]>(carregar);
   const [editando, setEditando] = useState<number | null>(null);
   const [formNome, setFormNome] = useState("");
   const [formLink, setFormLink] = useState("");
+  const [formCor, setFormCor] = useState("");
+
+  const arrastando = useRef<number | null>(null);
+  const houveArrasto = useRef(false);
 
   useEffect(() => {
     salvar(itens);
@@ -73,12 +109,14 @@ export default function Home() {
     setEditando(indice);
     setFormNome(itens[indice].nome);
     setFormLink(itens[indice].link);
+    setFormCor(itens[indice].cor);
   }
 
   function fecharEdicao() {
     setEditando(null);
     setFormNome("");
     setFormLink("");
+    setFormCor("");
   }
 
   function confirmarEdicao() {
@@ -87,7 +125,7 @@ export default function Home() {
     const link = formLink.trim().slice(0, 500);
     setItens(prev => {
       const copia = [...prev];
-      copia[editando] = { nome, link };
+      copia[editando] = { nome, link, cor: formCor };
       return copia;
     });
     fecharEdicao();
@@ -95,6 +133,7 @@ export default function Home() {
   }
 
   function clicarBotao(indice: number) {
+    if (houveArrasto.current) return;
     const item = itens[indice];
     if (!item.link) {
       toast("Defina um link neste botão antes de abrir.");
@@ -105,6 +144,31 @@ export default function Home() {
     } else {
       navigate(item.link);
     }
+  }
+
+  function aoArrastarInicio(indice: number) {
+    arrastando.current = indice;
+    houveArrasto.current = true;
+  }
+
+  function aoArrastarSobre(e: DragEvent, indice: number) {
+    e.preventDefault();
+    if (arrastando.current === null || arrastando.current === indice) return;
+    setItens(prev => {
+      const copia = [...prev];
+      const [movido] = copia.splice(arrastando.current as number, 1);
+      copia.splice(indice, 0, movido);
+      arrastando.current = indice;
+      return copia;
+    });
+  }
+
+  function aoSoltar() {
+    arrastando.current = null;
+    // mantém a flag até o clique ser descartado
+    window.setTimeout(() => {
+      houveArrasto.current = false;
+    }, 0);
   }
 
   return (
@@ -121,15 +185,28 @@ export default function Home() {
             <span className="heading-dot text-[#ee4d2d]">.</span>
           </h1>
         </div>
+        <p className="text-[11px] text-gray-400 max-w-xs text-right">
+          Arraste os botões para reordenar. Clique no lápis para editar nome,
+          link e cor.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {itens.map((item, indice) => {
           const emEdicao = editando === indice;
+          const fundo = item.cor || "#ffffff";
+          const texto = item.cor ? corTexto(item.cor) : "#113366";
           return (
             <div
               key={indice}
-              className="relative bg-white border border-[#edf0f4] rounded-xl shadow-sm overflow-hidden"
+              draggable={!emEdicao}
+              onDragStart={() => aoArrastarInicio(indice)}
+              onDragOver={e => aoArrastarSobre(e, indice)}
+              onDrop={aoSoltar}
+              onDragEnd={aoSoltar}
+              className={`relative bg-white border border-[#edf0f4] rounded-xl shadow-sm overflow-hidden transition ${
+                arrastando.current === indice ? "opacity-50" : ""
+              } ${!emEdicao ? "cursor-move" : ""}`}
             >
               {emEdicao ? (
                 <div className="p-3 space-y-2">
@@ -146,6 +223,33 @@ export default function Home() {
                     placeholder="Link (interno ou http…)"
                     className="w-full text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
                   />
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-bold text-gray-500">
+                      Cor:
+                    </span>
+                    <input
+                      type="color"
+                      value={formCor || "#ffffff"}
+                      onChange={e => setFormCor(e.target.value)}
+                      className="w-7 h-7 rounded border border-[#e2e7ee] cursor-pointer"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {PALETA.map(cor => (
+                        <button
+                          key={cor || "padrao"}
+                          type="button"
+                          onClick={() => setFormCor(cor)}
+                          aria-label={cor ? `Cor ${cor}` : "Cor padrão"}
+                          className={`w-5 h-5 rounded border ${
+                            formCor === cor
+                              ? "border-[#ee4d2d] ring-1 ring-[#ee4d2d]"
+                              : "border-[#e2e7ee]"
+                          }`}
+                          style={{ background: cor || "#ffffff" }}
+                        />
+                      ))}
+                    </div>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -167,39 +271,50 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => clicarBotao(indice)}
-                  className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center hover:bg-[#fff7f5] transition-colors"
+                  className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors"
+                  style={{ background: fundo, color: texto }}
                 >
-                  <span className="text-xs font-bold text-[#113366] leading-tight">
+                  <span className="text-xs font-bold leading-tight">
                     {item.nome}
                   </span>
                   {item.link ? (
-                    <span className="text-[9px] text-gray-400 truncate max-w-full">
+                    <span
+                      className="text-[9px] truncate max-w-full opacity-70"
+                    >
                       {item.link}
                     </span>
                   ) : (
-                    <span className="text-[9px] text-gray-300 italic">
+                    <span className="text-[9px] italic opacity-50">
                       sem link
                     </span>
                   )}
                 </button>
               )}
               {!emEdicao && (
-                <button
-                  type="button"
-                  onClick={() => abrirEdicao(indice)}
-                  aria-label={`Editar ${item.nome}`}
-                  className="absolute top-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-[#ee4d2d] hover:bg-[#fff2ee]"
-                >
-                  <Edit2 size={12} />
-                </button>
+                <>
+                  <span className="absolute top-1.5 left-1.5 text-gray-300 pointer-events-none">
+                    <GripVertical size={12} />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      abrirEdicao(indice);
+                    }}
+                    aria-label={`Editar ${item.nome}`}
+                    className="absolute top-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-[#ee4d2d] hover:bg-[#fff2ee]"
+                  >
+                    <Edit2 size={12} />
+                  </button>
+                </>
               )}
             </div>
           );
         })}
       </div>
       <p className="mt-4 text-[11px] text-gray-400">
-        Clique no ícone de lápis para editar o nome e o link de cada botão.
-        Links internos (ex.: /logs) abrem no app; links http abrem em nova aba.
+        Arraste os botões para reordenar. Clique no lápis para editar nome,
+        link e cor.
       </p>
     </main>
   );
