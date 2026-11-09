@@ -26,6 +26,8 @@ interface BotaoGrade {
   alarmeDisparadoEm: string;
   checklist: boolean;
   checklistItens: { texto: string; feito: boolean }[];
+  trilha: boolean;
+  trilhaItens: { texto: string; feito: boolean }[];
 }
 
 function padrao(): BotaoGrade[] {
@@ -39,6 +41,8 @@ function padrao(): BotaoGrade[] {
     alarmeDisparadoEm: "",
     checklist: false,
     checklistItens: [],
+    trilha: false,
+    trilhaItens: [],
   }));
 }
 
@@ -78,6 +82,22 @@ function carregar(): BotaoGrade[] {
           checklist: item.checklist === true,
           checklistItens: Array.isArray(item.checklistItens)
             ? item.checklistItens
+                .filter(
+                  (x: unknown): x is { texto: string; feito: boolean } =>
+                    !!x && typeof x === "object"
+                )
+                .map((x: { texto: string; feito: boolean }) => ({
+                  texto:
+                    typeof x.texto === "string"
+                      ? x.texto.trim().slice(0, 80)
+                      : "",
+                  feito: x.feito === true,
+                }))
+                .filter((x: { texto: string; feito: boolean }) => x.texto !== "")
+            : [],
+          trilha: item.trilha === true,
+          trilhaItens: Array.isArray(item.trilhaItens)
+            ? item.trilhaItens
                 .filter(
                   (x: unknown): x is { texto: string; feito: boolean } =>
                     !!x && typeof x === "object"
@@ -155,6 +175,13 @@ export default function Home() {
   const [novoItemChecklist, setNovoItemChecklist] = useState("");
   const [popupChecklist, setPopupChecklist] = useState<number | null>(null);
   const [novoItemPopup, setNovoItemPopup] = useState("");
+  const [formTrilha, setFormTrilha] = useState(false);
+  const [formTrilhaItens, setFormTrilhaItens] = useState<
+    { texto: string; feito: boolean }[]
+  >([]);
+  const [novoItemTrilha, setNovoItemTrilha] = useState("");
+  const [popupTrilha, setPopupTrilha] = useState<number | null>(null);
+  const [novoItemPopupTrilha, setNovoItemPopupTrilha] = useState("");
   const [qtdCriar, setQtdCriar] = useState(5);
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
@@ -245,6 +272,9 @@ export default function Home() {
       itens[indice].checklistItens.map(x => ({ ...x }))
     );
     setNovoItemChecklist("");
+    setFormTrilha(itens[indice].trilha);
+    setFormTrilhaItens(itens[indice].trilhaItens.map(x => ({ ...x })));
+    setNovoItemTrilha("");
   }
 
   function adicionarItemChecklistForm(texto: string) {
@@ -252,6 +282,13 @@ export default function Home() {
     if (!t) return;
     setFormChecklistItens(prev => [...prev, { texto: t, feito: false }]);
     setNovoItemChecklist("");
+  }
+
+  function adicionarItemTrilhaForm(texto: string) {
+    const t = texto.trim().slice(0, 80);
+    if (!t) return;
+    setFormTrilhaItens(prev => [...prev, { texto: t, feito: false }]);
+    setNovoItemTrilha("");
   }
 
   function fecharEdicao() {
@@ -265,6 +302,9 @@ export default function Home() {
     setFormChecklist(false);
     setFormChecklistItens([]);
     setNovoItemChecklist("");
+    setFormTrilha(false);
+    setFormTrilhaItens([]);
+    setNovoItemTrilha("");
   }
 
   function excluir(indice: number) {
@@ -291,6 +331,8 @@ export default function Home() {
         alarmeDisparadoEm: "",
         checklist: false,
         checklistItens: [],
+        trilha: false,
+        trilhaItens: [],
       }));
       return [...prev, ...novos];
     });
@@ -306,6 +348,51 @@ export default function Home() {
       });
     }
     setPopupAlarme(null);
+  }
+
+  function fecharPopupTrilha() {
+    setPopupTrilha(null);
+  }
+
+  function alternarItemTrilha(indiceBotao: number, indiceItem: number) {
+    setItens(prev => {
+      const copia = [...prev];
+      if (!copia[indiceBotao]) return prev;
+      const itensTr = [...copia[indiceBotao].trilhaItens];
+      if (!itensTr[indiceItem]) return prev;
+      itensTr[indiceItem] = {
+        ...itensTr[indiceItem],
+        feito: !itensTr[indiceItem].feito,
+      };
+      copia[indiceBotao] = { ...copia[indiceBotao], trilhaItens: itensTr };
+      return copia;
+    });
+  }
+
+  function adicionarItemTrilha(indiceBotao: number, texto: string) {
+    const t = texto.trim().slice(0, 80);
+    if (!t) return;
+    setItens(prev => {
+      const copia = [...prev];
+      if (!copia[indiceBotao]) return prev;
+      copia[indiceBotao] = {
+        ...copia[indiceBotao],
+        trilhaItens: [...copia[indiceBotao].trilhaItens, { texto: t, feito: false }],
+      };
+      return copia;
+    });
+  }
+
+  function removerItemTrilha(indiceBotao: number, indiceItem: number) {
+    setItens(prev => {
+      const copia = [...prev];
+      if (!copia[indiceBotao]) return prev;
+      const itensTr = copia[indiceBotao].trilhaItens.filter(
+        (_, i) => i !== indiceItem
+      );
+      copia[indiceBotao] = { ...copia[indiceBotao], trilhaItens: itensTr };
+      return copia;
+    });
   }
 
   function fecharPopupChecklist() {
@@ -404,6 +491,12 @@ export default function Home() {
               .map(x => ({ texto: x.texto.trim().slice(0, 80), feito: x.feito }))
               .filter(x => x.texto !== "")
           : [],
+        trilha: formTrilha,
+        trilhaItens: formTrilha
+          ? formTrilhaItens
+              .map(x => ({ texto: x.texto.trim().slice(0, 80), feito: x.feito }))
+              .filter(x => x.texto !== "")
+          : [],
       };
       return copia;
     });
@@ -434,6 +527,10 @@ export default function Home() {
     const item = itens[indice];
     if (item.checklist) {
       setPopupChecklist(indice);
+      return;
+    }
+    if (item.trilha) {
+      setPopupTrilha(indice);
       return;
     }
     if (!item.link) {
@@ -539,6 +636,11 @@ export default function Home() {
                     ☑ Check List
                   </span>
                 )}
+                {item.trilha && (
+                  <span className="text-[9px] font-bold opacity-80">
+                    📚 Trilha
+                  </span>
+                )}
                 <span className="text-xs font-bold leading-tight">
                   {item.nome}
                 </span>
@@ -594,6 +696,8 @@ export default function Home() {
                   alarmeDisparadoEm: "",
                   checklist: false,
                   checklistItens: [],
+                  trilha: false,
+                  trilhaItens: [],
                 },
               ]);
             }}
@@ -847,6 +951,90 @@ export default function Home() {
                 <Trash2 size={13} /> Excluir
               </button>
               <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="trilha-modal"
+                  checked={formTrilha}
+                  onChange={e => setFormTrilha(e.target.checked)}
+                  className="w-4 h-4 accent-[#7c3aed]"
+                />
+                <label
+                  htmlFor="trilha-modal"
+                  className="text-[10px] font-bold text-gray-500"
+                >
+                  Trilha de conhecimento (abre pop-up com trilha)
+                </label>
+              </div>
+              {formTrilha && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={novoItemTrilha}
+                      onChange={e => setNovoItemTrilha(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          adicionarItemTrilhaForm(novoItemTrilha);
+                        }
+                      }}
+                      placeholder="Novo item da trilha"
+                      className="flex-1 text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => adicionarItemTrilhaForm(novoItemTrilha)}
+                      className="px-3 py-2 text-[10px] font-bold text-white bg-[#7c3aed] rounded-md hover:bg-[#6d28d9]"
+                    >
+                      Adicionar
+                    </button>
+                  </div>
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {formTrilhaItens.map((item, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center gap-2 bg-gray-50 rounded-md px-2 py-1.5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={item.feito}
+                          onChange={e => {
+                            const copia = [...formTrilhaItens];
+                            copia[i] = { ...copia[i], feito: e.target.checked };
+                            setFormTrilhaItens(copia);
+                          }}
+                          className="w-4 h-4 accent-[#7c3aed]"
+                        />
+                        <span
+                          className={`flex-1 text-[11px] ${
+                            item.feito
+                              ? "line-through text-gray-400"
+                              : "text-gray-700"
+                          }`}
+                        >
+                          {item.texto}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormTrilhaItens(prev =>
+                              prev.filter((_, idx) => idx !== i)
+                            );
+                          }}
+                          className="text-gray-300 hover:text-red-500"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                    {formTrilhaItens.length === 0 && (
+                      <p className="text-[10px] text-gray-400 italic">
+                        Nenhum item. Adicione acima.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={fecharEdicao}
@@ -952,6 +1140,100 @@ export default function Home() {
                 onClick={() => {
                   setPopupChecklist(null);
                   setNovoItemPopup("");
+                }}
+                className="px-4 py-2 text-xs font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {popupTrilha !== null && itens[popupTrilha] && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-extrabold text-[#113366]">
+                Trilha de conhecimento — {itens[popupTrilha].nome}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setPopupTrilha(null);
+                  setNovoItemPopupTrilha("");
+                }}
+                aria-label="Fechar"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {itens[popupTrilha].trilhaItens.map((item, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-2 bg-gray-50 rounded-md px-3 py-2"
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.feito}
+                    onChange={() => alternarItemTrilha(popupTrilha, i)}
+                    className="w-4 h-4 accent-[#7c3aed]"
+                  />
+                  <span
+                    className={`flex-1 text-sm ${
+                      item.feito ? "line-through text-gray-400" : "text-gray-700"
+                    }`}
+                  >
+                    {item.texto}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removerItemTrilha(popupTrilha, i)}
+                    className="text-gray-300 hover:text-red-500"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+              {itens[popupTrilha].trilhaItens.length === 0 && (
+                <p className="text-sm text-gray-400 italic text-center py-4">
+                  Nenhum item. Adicione abaixo.
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-4">
+              <input
+                value={novoItemPopupTrilha}
+                onChange={e => setNovoItemPopupTrilha(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    adicionarItemTrilha(popupTrilha, novoItemPopupTrilha);
+                    setNovoItemPopupTrilha("");
+                  }
+                }}
+                placeholder="Novo item da trilha"
+                className="flex-1 text-sm text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  adicionarItemTrilha(popupTrilha, novoItemPopupTrilha);
+                  setNovoItemPopupTrilha("");
+                }}
+                className="px-3 py-2 text-xs font-bold text-white bg-[#7c3aed] rounded-md hover:bg-[#6d28d9]"
+              >
+                Adicionar
+              </button>
+            </div>
+            <div className="flex justify-end mt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setPopupTrilha(null);
+                  setNovoItemPopupTrilha("");
                 }}
                 className="px-4 py-2 text-xs font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
               >
