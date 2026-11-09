@@ -19,7 +19,6 @@ interface BotaoGrade {
   nome: string;
   link: string;
   cor: string;
-  alarme: boolean;
 }
 
 function padrao(): BotaoGrade[] {
@@ -27,7 +26,6 @@ function padrao(): BotaoGrade[] {
     nome: `Botão ${i + 1}`,
     link: "",
     cor: "",
-    alarme: false,
   }));
 }
 
@@ -49,7 +47,6 @@ function carregar(): BotaoGrade[] {
           link:
             typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
           cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
-          alarme: item.alarme === true,
         };
       }
     }
@@ -102,7 +99,6 @@ export default function Home() {
   const [formNome, setFormNome] = useState("");
   const [formLink, setFormLink] = useState("");
   const [formCor, setFormCor] = useState("");
-  const [formAlarme, setFormAlarme] = useState(false);
 
   const arrastando = useRef<number | null>(null);
   const houveArrasto = useRef(false);
@@ -116,7 +112,6 @@ export default function Home() {
     setFormNome(itens[indice].nome);
     setFormLink(itens[indice].link);
     setFormCor(itens[indice].cor);
-    setFormAlarme(itens[indice].alarme);
   }
 
   function fecharEdicao() {
@@ -124,7 +119,6 @@ export default function Home() {
     setFormNome("");
     setFormLink("");
     setFormCor("");
-    setFormAlarme(false);
   }
 
   function excluir(indice: number) {
@@ -140,7 +134,7 @@ export default function Home() {
     const link = formLink.trim().slice(0, 500);
     setItens(prev => {
       const copia = [...prev];
-      copia[editando] = { nome, link, cor: formCor, alarme: formAlarme };
+      copia[editando] = { nome, link, cor: formCor };
       return copia;
     });
     fecharEdicao();
@@ -188,7 +182,6 @@ export default function Home() {
 
   return (
     <main className="page-shell max-w-[1400px] mx-auto px-4 sm:px-8 py-8">
-      <style>{`@keyframes alarmePiscar { 0%,100% { background-color: #ef4444; transform: scale(1); box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 50% { background-color: #dc2626; transform: scale(1.06); box-shadow: 0 0 16px 6px rgba(239,68,68,0.5); } } .alarme-piscando { animation: alarmePiscar 0.8s infinite; color: #fff; z-index: 10; position: relative; }`}</style>
       <div className="welcome-row flex flex-wrap justify-between items-end gap-6 mb-8">
         <div>
           <div className="eyebrow flex items-center gap-2 text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
@@ -267,20 +260,6 @@ export default function Home() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id={`alarme-${editando}`}
-                      checked={formAlarme}
-                      onChange={e => setFormAlarme(e.target.checked)}
-                      className="w-4 h-4 accent-red-500"
-                    />
-                    <label
-                      htmlFor={`alarme-${editando}`}
-                      className="text-[10px] font-bold text-gray-500"
-                    >
-                      Alarme (botão pisca em vermelho)
-                    </label>
-                  </div>
                     <button
                       type="button"
                       onClick={confirmarEdicao}
@@ -303,20 +282,14 @@ export default function Home() {
                       <Trash2 size={11} /> Excluir
                     </button>
                   </div>
+                </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => clicarBotao(indice)}
-                  className={`w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors ${
-                    item.alarme ? "alarme-piscando" : ""
-                  }`}
-                  style={item.alarme ? undefined : { background: fundo, color: texto }}
+                  className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors"
+                  style={{ background: fundo, color: texto }}
                 >
-                  {item.alarme && (
-                    <span className="text-[9px] font-extrabold uppercase tracking-wider">
-                      ⚠ ALARME
-                    </span>
-                  )}
                   <span className="text-xs font-bold leading-tight">
                     {item.nome}
                   </span>
@@ -371,7 +344,7 @@ export default function Home() {
             onClick={() => {
               setItens(prev => [
                 ...prev,
-                { nome: `Botão ${prev.length + 1}`, link: "", cor: "", alarme: false },
+                { nome: `Botão ${prev.length + 1}`, link: "", cor: "" },
               ]);
             }}
             className="h-24 flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#edf0f4] text-gray-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d]/40 transition-colors"
