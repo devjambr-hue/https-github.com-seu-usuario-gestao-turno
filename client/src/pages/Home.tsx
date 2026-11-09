@@ -21,6 +21,7 @@ interface BotaoGrade {
   cor: string;
   alarme: boolean;
   alarmeHorario: string;
+  alarmeDias: number[];
   alarmeDisparadoEm: string;
 }
 
@@ -31,6 +32,7 @@ function padrao(): BotaoGrade[] {
     cor: "",
     alarme: false,
     alarmeHorario: "",
+    alarmeDias: [0, 1, 2, 3, 4, 5, 6],
     alarmeDisparadoEm: "",
   }));
 }
@@ -59,6 +61,11 @@ function carregar(): BotaoGrade[] {
             /^\d{2}:\d{2}$/.test(item.alarmeHorario.trim())
               ? item.alarmeHorario.trim()
               : "",
+          alarmeDias: Array.isArray(item.alarmeDias)
+            ? item.alarmeDias
+                .map((d: unknown) => Number(d))
+                .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+            : [0, 1, 2, 3, 4, 5, 6],
           alarmeDisparadoEm:
             typeof item.alarmeDisparadoEm === "string"
               ? item.alarmeDisparadoEm.trim().slice(0, 10)
@@ -117,6 +124,9 @@ export default function Home() {
   const [formCor, setFormCor] = useState("");
   const [formAlarme, setFormAlarme] = useState(false);
   const [formAlarmeHorario, setFormAlarmeHorario] = useState("");
+  const [formAlarmeDias, setFormAlarmeDias] = useState<number[]>([
+    0, 1, 2, 3, 4, 5, 6,
+  ]);
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
 
@@ -133,6 +143,11 @@ export default function Home() {
       const agoraMin = agora.getHours() * 60 + agora.getMinutes();
       const idx = itens.findIndex((item, i) => {
         if (!item.alarme || dispensados.has(i)) return false;
+        if (
+          item.alarmeDias.length &&
+          !item.alarmeDias.includes(new Date().getDay())
+        )
+          return false;
         if (item.alarmeHorario && /^\d{2}:\d{2}$/.test(item.alarmeHorario)) {
           const partes = item.alarmeHorario.split(":");
           const alvo = Number(partes[0]) * 60 + Number(partes[1] || 0);
@@ -159,6 +174,11 @@ export default function Home() {
         const item = lista[i];
         if (!item.alarme || dispensados.has(i)) continue;
         if (item.alarmeDisparadoEm === hoje) continue;
+        if (
+          item.alarmeDias.length &&
+          !item.alarmeDias.includes(agora.getDay())
+        )
+          continue;
         let alvoMin: number | null = null;
         if (item.alarmeHorario && /^\d{2}:\d{2}$/.test(item.alarmeHorario)) {
           const partes = item.alarmeHorario.split(":");
@@ -186,6 +206,11 @@ export default function Home() {
     setFormCor(itens[indice].cor);
     setFormAlarme(itens[indice].alarme);
     setFormAlarmeHorario(itens[indice].alarmeHorario);
+    setFormAlarmeDias(
+      itens[indice].alarmeDias.length
+        ? [...itens[indice].alarmeDias]
+        : [0, 1, 2, 3, 4, 5, 6]
+    );
   }
 
   function fecharEdicao() {
@@ -195,6 +220,7 @@ export default function Home() {
     setFormCor("");
     setFormAlarme(false);
     setFormAlarmeHorario("");
+    setFormAlarmeDias([0, 1, 2, 3, 4, 5, 6]);
   }
 
   function excluir(indice: number) {
@@ -238,8 +264,15 @@ export default function Home() {
         ? formAlarmeHorario.trim()
         : ""
       : "";
+    const dias = formAlarme
+      ? formAlarmeDias.length
+        ? Array.from(new Set(formAlarmeDias)).filter((d: number) => d >= 0 && d <= 6)
+        : [0, 1, 2, 3, 4, 5, 6]
+      : [0, 1, 2, 3, 4, 5, 6];
     const horarioMudou = horario !== itens[editando].alarmeHorario;
     const alarmeMudou = formAlarme !== itens[editando].alarme;
+    const diasMudou =
+      JSON.stringify(dias) !== JSON.stringify(itens[editando].alarmeDias);
     setItens(prev => {
       const copia = [...prev];
       copia[editando] = {
@@ -248,8 +281,9 @@ export default function Home() {
         cor: formCor,
         alarme: formAlarme,
         alarmeHorario: horario,
+        alarmeDias: dias,
         alarmeDisparadoEm:
-          !formAlarme || horarioMudou || alarmeMudou
+          !formAlarme || horarioMudou || alarmeMudou || diasMudou
             ? ""
             : itens[editando].alarmeDisparadoEm,
       };
@@ -261,6 +295,8 @@ export default function Home() {
         n.delete(editando);
         return n;
       });
+      const hoje = new Date().getDay();
+      const diaPermitido = dias.includes(hoje);
       const agora = new Date();
       const agoraMin = agora.getHours() * 60 + agora.getMinutes();
       let passou = true;
@@ -269,7 +305,7 @@ export default function Home() {
         const alvo = Number(partes[0]) * 60 + Number(partes[1] || 0);
         passou = agoraMin >= alvo;
       }
-      if (passou) setPopupAlarme(editando);
+      if (diaPermitido && passou) setPopupAlarme(editando);
     }
     fecharEdicao();
     toast.success("Botão atualizado.");
@@ -410,6 +446,7 @@ export default function Home() {
                   cor: "",
                   alarme: false,
                   alarmeHorario: "",
+                  alarmeDias: [0, 1, 2, 3, 4, 5, 6],
                   alarmeDisparadoEm: "",
                 },
               ]);
@@ -511,19 +548,62 @@ export default function Home() {
                 </label>
               </div>
               {formAlarme && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-gray-500">
-                    Horário:
-                  </span>
-                  <input
-                    type="time"
-                    value={formAlarmeHorario}
-                    onChange={e => setFormAlarmeHorario(e.target.value)}
-                    className="text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
-                  />
-                  <span className="text-[9px] text-gray-400">
-                    (vazio = imediato)
-                  </span>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-gray-500">
+                      Horário:
+                    </span>
+                    <input
+                      type="time"
+                      value={formAlarmeHorario}
+                      onChange={e => setFormAlarmeHorario(e.target.value)}
+                      className="text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                    />
+                    <span className="text-[9px] text-gray-400">
+                      (vazio = imediato)
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold text-gray-500">
+                      Dias:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { v: 0, l: "Dom" },
+                        { v: 1, l: "Seg" },
+                        { v: 2, l: "Ter" },
+                        { v: 3, l: "Qua" },
+                        { v: 4, l: "Qui" },
+                        { v: 5, l: "Sex" },
+                        { v: 6, l: "Sáb" },
+                      ].map(dia => {
+                        const ativo = formAlarmeDias.includes(dia.v);
+                        return (
+                          <button
+                            key={dia.v}
+                            type="button"
+                            onClick={() => {
+                              setFormAlarmeDias(prev =>
+                                prev.includes(dia.v)
+                                  ? prev.filter(d => d !== dia.v)
+                                  : [...prev, dia.v]
+                              );
+                            }}
+                            className={`px-2 py-1 text-[10px] font-bold rounded-md border transition-colors ${
+                              ativo
+                                ? "bg-red-500 text-white border-red-500"
+                                : "bg-gray-100 text-gray-500 border-[#e2e7ee] hover:bg-gray-200"
+                            }`}
+                          >
+                            {dia.l}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[9px] text-gray-400">
+                      Nenhum dia selecionado = todos os dias.
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
