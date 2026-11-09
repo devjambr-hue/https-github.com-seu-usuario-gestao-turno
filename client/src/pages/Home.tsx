@@ -264,7 +264,7 @@ export default function Home() {
       const agora = new Date();
       const agoraMin = agora.getHours() * 60 + agora.getMinutes();
       let passou = true;
-      if (horario) {
+      if (horario && /^\d{2}:\d{2}$/.test(horario)) {
         const partes = horario.split(":");
         const alvo = Number(partes[0]) * 60 + Number(partes[1] || 0);
         passou = agoraMin >= alvo;
@@ -308,7 +308,6 @@ export default function Home() {
 
   function aoSoltar() {
     arrastando.current = null;
-    // mantém a flag até o clique ser descartado
     window.setTimeout(() => {
       houveArrasto.current = false;
     }, 100);
@@ -329,182 +328,73 @@ export default function Home() {
           </h1>
         </div>
         <p className="text-[11px] text-gray-400 max-w-xs text-right">
-          Arraste os botões para reordenar. Clique no lápis para editar nome,
-          link e cor.
+          Arraste os botões para reordenar. Clique no lápis para editar.
         </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
         {itens.map((item, indice) => {
-          const emEdicao = editando === indice;
           const fundo = item.cor || "#ffffff";
           const texto = item.cor ? corTexto(item.cor) : "#113366";
           return (
             <div
               key={indice}
-              draggable={!emEdicao}
+              draggable
               onDragStart={() => aoArrastarInicio(indice)}
               onDragOver={e => aoArrastarSobre(e, indice)}
               onDrop={aoSoltar}
               onDragEnd={aoSoltar}
               className={`relative bg-white border border-[#edf0f4] rounded-xl shadow-sm overflow-hidden transition ${
                 arrastando.current === indice ? "opacity-50" : ""
-              } ${!emEdicao ? "cursor-move" : ""}`}
+              } cursor-move`}
             >
-              {emEdicao ? (
-                <div className="p-3 space-y-2">
-                  <input
-                    autoFocus
-                    value={formNome}
-                    onChange={e => setFormNome(e.target.value)}
-                    placeholder="Nome do botão"
-                    className="w-full text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
-                  />
-                  <input
-                    value={formLink}
-                    onChange={e => setFormLink(e.target.value)}
-                    placeholder="Link (interno ou http…)"
-                    className="w-full text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
-                  />
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-bold text-gray-500">
-                      Cor:
-                    </span>
-                    <input
-                      type="color"
-                      value={formCor || "#ffffff"}
-                      onChange={e => setFormCor(e.target.value)}
-                      className="w-7 h-7 rounded border border-[#e2e7ee] cursor-pointer"
-                    />
-                    <div className="flex flex-wrap gap-1">
-                      {PALETA.map(cor => (
-                        <button
-                          key={cor || "padrao"}
-                          type="button"
-                          onClick={() => setFormCor(cor)}
-                          aria-label={cor ? `Cor ${cor}` : "Cor padrão"}
-                          className={`w-5 h-5 rounded border ${
-                            formCor === cor
-                              ? "border-[#ee4d2d] ring-1 ring-[#ee4d2d]"
-                              : "border-[#e2e7ee]"
-                          }`}
-                          style={{ background: cor || "#ffffff" }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id={`alarme-${editando}`}
-                      checked={formAlarme}
-                      onChange={e => setFormAlarme(e.target.checked)}
-                      className="w-4 h-4 accent-red-600"
-                    />
-                    <label
-                      htmlFor={`alarme-${editando}`}
-                      className="text-[10px] font-bold text-gray-500"
-                    >
-                      Alarme (abre pop-up vermelho central)
-                    </label>
-                  </div>
-                  {formAlarme && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold text-gray-500">
-                        Horário:
-                      </span>
-                      <input
-                        type="time"
-                        value={formAlarmeHorario}
-                        onChange={e => setFormAlarmeHorario(e.target.value)}
-                        className="text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-2 py-1.5 focus:border-[#ee4d2d] focus:outline-none"
-                      />
-                      <span className="text-[9px] text-gray-400">
-                        (vazio = imediato)
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={confirmarEdicao}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold text-white bg-[#ee4d2d] rounded-md hover:bg-[#d94226]"
-                    >
-                      <Save size={11} /> Salvar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={fecharEdicao}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
-                    >
-                      <X size={11} /> Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => excluir(editando as number)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold text-white bg-red-500 rounded-md hover:bg-red-600"
-                    >
-                      <Trash2 size={11} /> Excluir
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => clicarBotao(indice)}
-                  className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors"
-                  style={{ background: fundo, color: texto }}
-                >
-                  {item.alarme && (
-                    <span className="text-[9px] font-bold opacity-80">
-                      🔔 {item.alarmeHorario || "agora"}
-                    </span>
-                  )}
-                  <span className="text-xs font-bold leading-tight">
-                    {item.nome}
+              <button
+                type="button"
+                onClick={() => clicarBotao(indice)}
+                className="w-full h-24 flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors"
+                style={{ background: fundo, color: texto }}
+              >
+                {item.alarme && (
+                  <span className="text-[9px] font-bold opacity-80">
+                    🔔 {item.alarmeHorario || "agora"}
                   </span>
-                  {item.link ? (
-                    <span
-                      className="text-[9px] truncate max-w-full opacity-70"
-                    >
-                      {item.link}
-                    </span>
-                  ) : (
-                    <span className="text-[9px] italic opacity-50">
-                      sem link
-                    </span>
-                  )}
-                </button>
-              )}
-              {!emEdicao && (
-                <>
-                  <span className="absolute top-1.5 left-1.5 text-gray-300 pointer-events-none">
-                    <GripVertical size={12} />
+                )}
+                <span className="text-xs font-bold leading-tight">
+                  {item.nome}
+                </span>
+                {item.link ? (
+                  <span className="text-[9px] truncate max-w-full opacity-70">
+                    {item.link}
                   </span>
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      excluir(indice);
-                    }}
-                    aria-label={`Excluir ${item.nome}`}
-                    className="absolute bottom-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      abrirEdicao(indice);
-                    }}
-                    aria-label={`Editar ${item.nome}`}
-                    className="absolute top-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-[#ee4d2d] hover:bg-[#fff2ee]"
-                  >
-                    <Edit2 size={12} />
-                  </button>
-                </>
-              )}
+                ) : (
+                  <span className="text-[9px] italic opacity-50">sem link</span>
+                )}
+              </button>
+              <span className="absolute top-1.5 left-1.5 text-gray-300 pointer-events-none">
+                <GripVertical size={12} />
+              </span>
+              <button
+                type="button"
+                onClick={e => {
+                  e.stopPropagation();
+                  excluir(indice);
+                }}
+                aria-label={`Excluir ${item.nome}`}
+                className="absolute bottom-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50"
+              >
+                <Trash2 size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={e => {
+                  e.stopPropagation();
+                  abrirEdicao(indice);
+                }}
+                aria-label={`Editar ${item.nome}`}
+                className="absolute top-1.5 right-1.5 w-6 h-6 inline-flex items-center justify-center rounded-md text-gray-300 hover:text-[#ee4d2d] hover:bg-[#fff2ee]"
+              >
+                <Edit2 size={12} />
+              </button>
             </div>
           );
         })}
@@ -514,7 +404,14 @@ export default function Home() {
             onClick={() => {
               setItens(prev => [
                 ...prev,
-                { nome: `Botão ${prev.length + 1}`, link: "", cor: "", alarme: false, alarmeHorario: "", alarmeDisparadoEm: "" },
+                {
+                  nome: `Botão ${prev.length + 1}`,
+                  link: "",
+                  cor: "",
+                  alarme: false,
+                  alarmeHorario: "",
+                  alarmeDisparadoEm: "",
+                },
               ]);
             }}
             className="h-24 flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#edf0f4] text-gray-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d]/40 transition-colors"
@@ -525,9 +422,141 @@ export default function Home() {
         )}
       </div>
       <p className="mt-4 text-[11px] text-gray-400">
-        Arraste os botões para reordenar. Clique no lápis para editar nome,
-        link e cor.
+        Arraste os botões para reordenar. Clique no lápis para editar em
+        pop-up centralizado.
       </p>
+
+      {editando !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-extrabold text-[#113366]">
+                Editar botão
+              </h2>
+              <button
+                type="button"
+                onClick={fecharEdicao}
+                aria-label="Fechar"
+                className="w-8 h-8 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-gray-500 uppercase">
+                  Nome
+                </label>
+                <input
+                  autoFocus
+                  value={formNome}
+                  onChange={e => setFormNome(e.target.value)}
+                  placeholder="Nome do botão"
+                  className="w-full text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-gray-500 uppercase">
+                  Link
+                </label>
+                <input
+                  value={formLink}
+                  onChange={e => setFormLink(e.target.value)}
+                  placeholder="Link (interno ou http…)"
+                  className="w-full text-[11px] text-gray-600 border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-gray-500 uppercase">
+                  Cor
+                </label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="color"
+                    value={formCor || "#ffffff"}
+                    onChange={e => setFormCor(e.target.value)}
+                    className="w-8 h-8 rounded border border-[#e2e7ee] cursor-pointer"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {PALETA.map(cor => (
+                      <button
+                        key={cor || "padrao"}
+                        type="button"
+                        onClick={() => setFormCor(cor)}
+                        aria-label={cor ? `Cor ${cor}` : "Cor padrão"}
+                        className={`w-6 h-6 rounded border ${
+                          formCor === cor
+                            ? "border-[#ee4d2d] ring-1 ring-[#ee4d2d]"
+                            : "border-[#e2e7ee]"
+                        }`}
+                        style={{ background: cor || "#ffffff" }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="alarme-modal"
+                  checked={formAlarme}
+                  onChange={e => setFormAlarme(e.target.checked)}
+                  className="w-4 h-4 accent-red-600"
+                />
+                <label
+                  htmlFor="alarme-modal"
+                  className="text-[10px] font-bold text-gray-500"
+                >
+                  Alarme (abre pop-up vermelho central)
+                </label>
+              </div>
+              {formAlarme && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-gray-500">
+                    Horário:
+                  </span>
+                  <input
+                    type="time"
+                    value={formAlarmeHorario}
+                    onChange={e => setFormAlarmeHorario(e.target.value)}
+                    className="text-xs font-bold text-[#113366] border border-[#e2e7ee] rounded-md px-3 py-2 focus:border-[#ee4d2d] focus:outline-none"
+                  />
+                  <span className="text-[9px] text-gray-400">
+                    (vazio = imediato)
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2 mt-5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (editando !== null) excluir(editando);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-red-500 rounded-md hover:bg-red-600"
+              >
+                <Trash2 size={13} /> Excluir
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={fecharEdicao}
+                  className="px-3 py-1.5 text-xs font-bold text-gray-500 bg-gray-100 rounded-md hover:bg-gray-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmarEdicao}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-[#ee4d2d] rounded-md hover:bg-[#d94226]"
+                >
+                  <Save size={13} /> Salvar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {popupAlarme !== null && itens[popupAlarme] && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
