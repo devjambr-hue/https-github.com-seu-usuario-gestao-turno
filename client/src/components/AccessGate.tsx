@@ -24,6 +24,7 @@ import { papelLiberado } from "@/lib/acessoParticular";
  * Dois jeitos de entrar, com a mesma identidade por trás:
  *
  *   - e-mail do domínio liberado (`@gestao-turno.local` por padrão);
+ *   - e-mail root único, lido do banco (pode estar fora do domínio);
  *   - e-mail fora do domínio liberado pelo root em `/acessos`, com o papel
  *     escolhido por ele;
  *   - chave de API (`jam_…`), digitada no campo ou recebida pelo link
@@ -38,7 +39,8 @@ import { papelLiberado } from "@/lib/acessoParticular";
  * existe menu, rota nem conteúdo para mostrar.
  */
 export default function AccessGate() {
-  const { config, identificar, identificarAprovado, bloqueio } = useAccess();
+  const { config, configCarregando, identificar, identificarAprovado, bloqueio } =
+    useAccess();
   const [valor, setValor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [validando, setValidando] = useState(false);
@@ -210,8 +212,8 @@ export default function AccessGate() {
         </h1>
         <p>
           Informe o seu e-mail ou a sua chave de API. Entram endereços do
-          domínio <b>@{config.dominio}</b>, e-mails liberados pelo root e chaves
-          emitidas para eles.
+          domínio <b>@{config.dominio}</b>, o e-mail root configurado, e-mails
+          liberados pelo root e chaves emitidas para eles.
         </p>
 
         <form
@@ -230,15 +232,15 @@ export default function AccessGate() {
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            disabled={validando}
+            disabled={validando || configCarregando}
             className="h-[39px] w-full rounded-lg border border-[#dce4ed] bg-white px-3 text-sm text-[#113366] shadow-xs outline-none transition-colors focus:border-[#ee4d2d] disabled:opacity-70 sm:w-72"
           />
           <button
             type="submit"
-            disabled={validando}
+            disabled={validando || configCarregando}
             className="construction-primary h-[39px] rounded-lg px-6 text-[11px] font-bold disabled:opacity-70"
           >
-            {validando ? (
+            {validando || configCarregando ? (
               <span className="inline-flex items-center gap-2">
                 <Loader2 size={13} className="animate-spin" /> Validando
               </span>

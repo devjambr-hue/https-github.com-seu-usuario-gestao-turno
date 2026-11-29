@@ -10,7 +10,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { gas } from "@/api/gas";
 import { isGasRuntime } from "@/lib/gasEnv";
-import { trpc } from "@/lib/trpc";
 import {
   IDENTIDADE_STORAGE_KEY,
   PERFIL_STORAGE_KEY,
@@ -29,6 +28,7 @@ import { managementItems, type ManagementNode } from "@shared/management";
 import { limparChaveDaUrl } from "@/lib/apiKey";
 import { registrarLog } from "@/lib/logs";
 import { papelLiberado } from "@/lib/acessoParticular";
+import { buscarRootEmail } from "@/lib/rootEmail";
 
 /**
  * Identificação e permissões na ponta do cliente.
@@ -48,6 +48,8 @@ interface AccessContextType {
   config: ConfigAcessos;
   /** `false` quando não há banco e estamos nos padrões em memória. */
   persisted: boolean;
+  /** Enquanto a RPC do root não responde, não se pode negar identidade antiga. */
+  configCarregando: boolean;
   /** E-mail identificado, ou `null` na tela de entrada. */
   identidade: string | null;
   papel: Papel | null;
@@ -122,8 +124,20 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
         queryFn: () => gas.platform.getConfig(),
         staleTime: 30_000,
       })
-    : trpc.platform.getConfig.useQuery(undefined, { staleTime: 30_000 });
+    : useQuery({
+        queryKey: ["platform-config"],
+        queryFn: async () => {
+          const root = await buscarRootEmail();
+          const config = configPadrao();
+          return {
+            config: root ? { ...config, rootEmails: [root] } : config,
+            persisted: Boolean(root),
+          };
+        },
+        staleTime: 30_000,
+      });
 
+  const configCarregando = consulta.isPending || consulta.isLoading;
   const config = consulta.data?.config ?? configPadrao();
   const persisted = consulta.data?.persisted ?? false;
 
@@ -157,7 +171,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
   // de entrada. Exceção: e-mail liberado por aprovação do root (pode ser fora
   // do domínio) — valida em segundo plano e revoga se não estiver mais liberado.
   useEffect(() => {
-    if (!identidade) return;
+    if (!identidade || configCarregando) return;
     if (papelDoEmail(identidade, config)) return;
     if (aprovadoExterno) {
       let ativo = true;
@@ -185,7 +199,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       `Seu e-mail não é mais aceito no domínio @${config.dominio}. Informe outro e-mail para entrar.`
     );
     setIdentidade(null);
-  }, [identidade, config, aprovadoExterno]);
+  }, [identidade, config, aprovadoExterno, configCarregando]);
 
   const perfil: Perfil | null =
     perfilSalvo && perfisDisponiveis.includes(perfilSalvo)
@@ -268,6 +282,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
     () => ({
       config,
       persisted,
+      configCarregando,
       identidade,
       papel,
       perfil,
@@ -285,6 +300,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
     [
       config,
       persisted,
+      configCarregando,
       identidade,
       papel,
       perfil,

@@ -1,6 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import type { Papel } from "@shared/permissions";
 
+/** Root é fixo no banco; a tela só pode conceder gestor ou usuário. */
+export type PapelLiberavel = Exclude<Papel, "root">;
+
 /** E-mail liberado pelo root fora do domínio padrão. */
 export type EmailLiberado = {
   email: string;
@@ -23,7 +26,7 @@ function papelSeguro(valor: unknown): Papel {
  */
 export async function adicionarEmailParticular(input: {
   email: string;
-  papel: Papel;
+  papel: PapelLiberavel;
   liberadoPor: string;
 }): Promise<{ ok: boolean; erro?: string }> {
   const db = supabase;

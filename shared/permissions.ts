@@ -5,10 +5,10 @@ import { managementItems, type ManagementNode } from "./management";
  *
  * Duas coisas moram aqui, e as duas valem para cliente e servidor:
  *
- *   1. QUEM ENTRA — a tela de identificação só aceita e-mails do domínio
- *      liberado (por padrão `@gestao-turno.local`); qualquer outro domínio é negado
- *      na porta. Dentro do domínio, o e-mail define o papel:
- *        - `root`     → conta root/programador (lista `rootEmails`);
+ *   1. QUEM ENTRA — a tela de identificação aceita e-mails do domínio liberado
+ *      (por padrão `@gestao-turno.local`) e o e-mail root definido no banco,
+ *      que pode estar fora dele. O papel vem daí:
+ *        - `root`     → único e-mail em `rootEmails`, carregado do banco;
  *        - `gestor`   → gestor principal confirmado (lista `gestores`);
  *        - `usuario`  → o resto do domínio (entra, mas com perfil operador).
  *
@@ -26,9 +26,6 @@ import { managementItems, type ManagementNode } from "./management";
 
 /** Domínio aceito na tela de entrada. Editável pela raiz na tela de gestão. */
 export const DOMINIO_PADRAO = "gestao-turno.local";
-
-/** Conta root/programador: identificador local, sem vínculo com e-mail real. */
-export const ROOT_PADRAO = "owner@gestao-turno.local";
 
 /** Gestores principais, confirmados a partir destes e-mails. */
 export const GESTORES_PADRAO = [
@@ -247,7 +244,8 @@ export function montaConfig(
     : DOMINIO_PADRAO;
   return {
     dominio,
-    rootEmails: listaDeEmails(bruta?.rootEmails, [ROOT_PADRAO]),
+    // Sem banco não existe root: o e-mail único vem de `james_root_email()`.
+    rootEmails: listaDeEmails(bruta?.rootEmails, []),
     gestores: listaDeEmails(bruta?.gestores, GESTORES_PADRAO),
     permissoes: normalizaPermissoes(bruta?.permissoes),
   };
@@ -262,24 +260,29 @@ export function configPadrao(): ConfigAcessos {
 // Identificação
 // ---------------------------------------------------------------------------
 
-/** O e-mail pertence ao domínio liberado? (`x@sub.gestao-turno.local` não passa.) */
+/**
+ * O e-mail entra pelo domínio liberado ou pela lista explícita de root no banco.
+ * Subdomínios (`x@sub.gestao-turno.local`) continuam fora.
+ */
 export function emailPermitido(
   email: string | null | undefined,
-  dominio: string
+  dominio: string,
+  rootEmails: readonly string[] = []
 ): boolean {
   if (typeof email !== "string") return false;
   const normalizado = email.trim().toLowerCase();
   if (!REGEX_EMAIL.test(normalizado)) return false;
+  if (rootEmails.includes(normalizado)) return true;
   const alvo = dominio.trim().toLowerCase();
   return alvo.length > 0 && normalizado.endsWith(`@${alvo}`);
 }
 
-/** Papel do e-mail diante da configuração; `null` quando o domínio não entra. */
+/** Papel do e-mail diante da configuração; `null` quando ele não entra. */
 export function papelDoEmail(
   email: string | null | undefined,
   config: ConfigAcessos
 ): Papel | null {
-  if (!emailPermitido(email, config.dominio)) return null;
+  if (!emailPermitido(email, config.dominio, config.rootEmails)) return null;
   const normalizado = (email ?? "").trim().toLowerCase();
   if (config.rootEmails.includes(normalizado)) return "root";
   if (config.gestores.includes(normalizado)) return "gestor";

@@ -26,15 +26,15 @@ import {
   listarEmailsParticulares,
   removerEmailParticular,
   type EmailLiberado,
+  type PapelLiberavel,
 } from "@/lib/acessoParticular";
-import type { Papel } from "@shared/permissions";
 
 /**
  * Gestão de acessos (root/programador).
  * Lista solicitações para aprovar/recusar e permite adicionar ou remover
- * e-mails diretamente, escolhendo o papel (usuário, gestor ou root). A permissão
- * fica em `emails_liberados` — sem Auth, isso autoriza o endereço declarado,
- * mas não comprova que a caixa pertence a quem entrou.
+ * e-mails diretamente como usuário ou gestor. Root é um e-mail único, definido
+ * no banco e fora desta tela. A liberação fica em `emails_liberados` — sem Auth,
+ * autoriza o endereço declarado, mas não comprova a posse da caixa.
  */
 export default function Acessos() {
   const { identidade } = useAccess();
@@ -45,7 +45,7 @@ export default function Acessos() {
   const [liberados, setLiberados] = useState<EmailLiberado[]>([]);
   const [erroLiberados, setErroLiberados] = useState<string | undefined>();
   const [novoEmail, setNovoEmail] = useState("");
-  const [novoPapel, setNovoPapel] = useState<Papel>("usuario");
+  const [novoPapel, setNovoPapel] = useState<PapelLiberavel>("usuario");
   const [adicionando, setAdicionando] = useState(false);
   const [removendo, setRemovendo] = useState<string | null>(null);
 
@@ -178,9 +178,10 @@ export default function Acessos() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-xs text-muted-foreground">
-            Adicione um e-mail fora do domínio padrão e escolha o papel. Ele poderá
-            entrar informando esse endereço na porta de entrada. Sem Auth, a
-            liberação autoriza o endereço declarado — não prova a posse da caixa.
+            Adicione um e-mail fora do domínio padrão como usuário ou gestor. Ele
+            poderá entrar informando esse endereço na porta de entrada. Root é um
+            e-mail único, fixado no banco — não pode ser concedido aqui. Sem Auth,
+            a liberação autoriza o endereço declarado — não prova a posse da caixa.
           </p>
 
           <form onSubmit={adicionar} className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
@@ -200,12 +201,13 @@ export default function Acessos() {
               <select
                 id="papel-particular"
                 value={novoPapel}
-                onChange={e => setNovoPapel(e.target.value as Papel)}
+                onChange={e =>
+                  setNovoPapel(e.target.value === "gestor" ? "gestor" : "usuario")
+                }
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="usuario">Usuário</option>
                 <option value="gestor">Gestor</option>
-                <option value="root">Root</option>
               </select>
             </div>
             <Button type="submit" disabled={adicionando} className="h-9">
