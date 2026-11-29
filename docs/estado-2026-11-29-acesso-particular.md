@@ -75,8 +75,8 @@ qualquer alteração desta feature.
 - Código + migrations: **`17995fd`** — `feat: adiciona acesso particular com papel escolhido`.
 - Deploy Netlify: **`6b0c5d82143d24a5ecec8a1b`** — https://james-gestao-turno.netlify.app
 - Bundle ativo: **`index-BxV8hy21.js`** — conferido no HTML de produção.
-- GitHub: `origin/main` conferido em
-  `9b9f234564011d1a5ad32585bb6757adf947cf22`.
+- GitHub: `origin/main` contém `17995fd` (código), `9b9f234` (documentação) e
+  `db765fd` (registro dos IDs de publicação).
 
 ## Pendências que não dependem deste repositório
 
