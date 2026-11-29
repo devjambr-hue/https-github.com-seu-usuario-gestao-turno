@@ -57,13 +57,23 @@ zero. Em `home_grade` os únicos matches são URLs operacionais, sem `@shopee`.
 - Navegador local: identidade antiga limpa, entrada com `owner@gestao-turno.local`,
   grade carregada do Supabase (`✓ Salvo no banco`), `/logs` lendo sob o novo RLS e
   novo log gravado com o e-mail neutro. Nenhum erro no console.
-- `grep` no repositório por `shopee.com|jamerson.silva|ruan.antunes|joao.vcorreia`:
-  nenhum resultado.
+- `grep` no repositório pelos identificadores corporativos conhecidos: nenhum
+  resultado. Bundle e arquivos raw no GitHub conferidos pelo mesmo critério.
 
 ## Backup
 
 Branch `backup/pre-correcoes-email-2026-11-29` em `0575239`, criada antes de
 qualquer alteração.
+
+## Publicação
+
+- Código + migration: **`04698e0`** — `fix: remove identificacao corporativa e reforca RLS`.
+- Estado: **`ac8811c`** — `docs: registra sanitizacao da identidade`.
+- Deploy Netlify: **`6b0c4b58d866b046a6bf05c8`** — https://james-gestao-turno.netlify.app
+- Bundle ativo: **`index-DP9thJnB.js`** — sem e-mails corporativos, com
+  `owner@gestao-turno.local`.
+- GitHub: `origin/main` conferido em
+  `ac8811cb0ffaf7526e04ee89f7fa6bcca58f0c43`.
 
 ## Pendência que não depende deste repositório
 
