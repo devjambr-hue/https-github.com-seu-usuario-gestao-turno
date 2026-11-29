@@ -38,6 +38,8 @@ export const GESTORES_PADRAO = [
 export const CAMINHO_LOGS = "/logs";
 /** Gestão de acessos/solicitações (restrita ao root/programador). */
 export const CAMINHO_ACESSOS = "/acessos";
+/** Visão somente leitura do próprio acesso; disponível a todos os perfis. */
+export const CAMINHO_MEU_ACESSO = "/meu-acesso";
 
 /** Cabeçalho que carrega a identificação declarada nas chamadas à API. */
 export const IDENTIDADE_HEADER = "x-user-email";
@@ -141,6 +143,11 @@ export function catalogoAcessos(): LinhaAcesso[] {
     label: "GESTÃO DE ACESSOS",
     profundidade: 0,
   });
+  linhas.push({
+    path: CAMINHO_MEU_ACESSO,
+    label: "MEU ACESSO",
+    profundidade: 0,
+  });
   cacheCatalogo = linhas;
   return linhas;
 }
@@ -155,6 +162,10 @@ export function catalogoAcessos(): LinhaAcesso[] {
  */
 export function permissaoPadrao(perfil: Perfil, path: string): PermissaoAcesso {
   if (perfil === "root") {
+    return { ver: true, acessar: true };
+  }
+  // Sempre disponível: é a única tela onde a pessoa confere o próprio acesso.
+  if (path === CAMINHO_MEU_ACESSO) {
     return { ver: true, acessar: true };
   }
   if (path === CAMINHO_ACESSOS) {
@@ -186,7 +197,7 @@ export function normalizaPermissoes(bruta: unknown): Permissoes {
         : {};
     const mapa: Record<string, PermissaoAcesso> = {};
     for (const { path } of catalogoAcessos()) {
-      if (perfil === "root") {
+      if (perfil === "root" || path === CAMINHO_MEU_ACESSO) {
         mapa[path] = { ver: true, acessar: true };
         continue;
       }
@@ -294,6 +305,29 @@ export function perfisPermitidos(papel: Papel): Perfil[] {
   if (papel === "root") return ["root", "gestor", "operador"];
   if (papel === "gestor") return ["gestor", "operador"];
   return ["operador"];
+}
+
+/**
+ * Matriz entregue a um acesso recém-criado. É uma cópia dos padrões vigentes
+ * para o papel — nunca uma referência à config global — e só os perfis que o
+ * papel pode assumir ficam habilitados. A cópia congela o estado inicial:
+ * mudanças futuras na config padrão ou em outro e-mail não chegam até aqui.
+ */
+export function matrizInicial(papel: Papel): Permissoes {
+  const base = configPadrao().permissoes;
+  const permitidos = perfisPermitidos(papel);
+  const saida = {} as Permissoes;
+  for (const perfil of PERFIS_CODIGOS) {
+    const linhas: Record<string, PermissaoAcesso> = {};
+    for (const { path } of catalogoAcessos()) {
+      linhas[path] =
+        path === CAMINHO_MEU_ACESSO || permitidos.includes(perfil)
+          ? { ...base[perfil][path] }
+          : { ver: false, acessar: false };
+    }
+    saida[perfil] = linhas;
+  }
+  return saida;
 }
 
 /** Iniciais do avatar: `gestor.um@…` → `GU`. */

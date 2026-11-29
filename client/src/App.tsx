@@ -12,6 +12,7 @@ import PassagemTurno from "./pages/PassagemTurno";
 import Colaboradores from "./pages/Colaboradores";
 import Logs from "./pages/Logs";
 import Acessos from "./pages/Acessos";
+import MeuAcesso from "./pages/MeuAcesso";
 import Sobre from "./pages/Sobre";
 
 /**
@@ -41,6 +42,7 @@ function Router() {
       <Route path={"/gestao/turnos/colaboradores"} component={Colaboradores} />
       <Route path={"/logs"} component={Logs} />
       <Route path={"/acessos"} component={Acessos} />
+      <Route path={"/meu-acesso"} component={MeuAcesso} />
       {/* SOBRE saiu do menu; a rota segue disponível por URL direta. */}
       <Route path={"/sobre"} component={Sobre} />
       <Route path={"/404"} component={NotFound} />

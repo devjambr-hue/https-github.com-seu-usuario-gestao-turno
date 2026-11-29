@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Check, Plus, RefreshCw, Shield, Trash2, X } from "lucide-react";
+import { Check, Plus, RefreshCw, Settings2, Shield, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAccess } from "@/contexts/AccessContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,13 +28,29 @@ import {
   type EmailLiberado,
   type PapelLiberavel,
 } from "@/lib/acessoParticular";
+import {
+  buscarConfigAcesso,
+  salvarConfigAcesso,
+  type ConfigAcessoUsuario,
+} from "@/lib/acessoConfig";
+import {
+  CAMINHO_MEU_ACESSO,
+  catalogoAcessos,
+  labelDoPerfil,
+  matrizInicial,
+  normalizaPermissoes,
+  perfisPermitidos,
+  type Perfil,
+  type Permissoes,
+} from "@shared/permissions";
 
 /**
  * Gestão de acessos (root/programador).
  * Lista solicitações para aprovar/recusar e permite adicionar ou remover
- * e-mails diretamente como usuário ou gestor. Root é um e-mail único, definido
- * no banco e fora desta tela. A liberação fica em `emails_liberados` — sem Auth,
- * autoriza o endereço declarado, mas não comprova a posse da caixa.
+ * e-mails diretamente como usuário ou gestor. Cada liberação ganha uma matriz
+ * própria, editável só aqui; Root é um e-mail único, definido no banco e fora
+ * desta tela. Sem Auth, a liberação autoriza o endereço declarado, mas não
+ * comprova a posse da caixa.
  */
 export default function Acessos() {
   const { identidade } = useAccess();
@@ -48,6 +64,11 @@ export default function Acessos() {
   const [novoPapel, setNovoPapel] = useState<PapelLiberavel>("usuario");
   const [adicionando, setAdicionando] = useState(false);
   const [removendo, setRemovendo] = useState<string | null>(null);
+  const [editando, setEditando] = useState<EmailLiberado | null>(null);
+  const [configEditando, setConfigEditando] = useState<ConfigAcessoUsuario | null>(null);
+  const [matrizEditando, setMatrizEditando] = useState<Permissoes | null>(null);
+  const [perfisEditando, setPerfisEditando] = useState<Perfil[]>([]);
+  const [salvandoConfig, setSalvandoConfig] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -108,6 +129,8 @@ export default function Acessos() {
       email,
       papel: novoPapel,
       liberadoPor: identidade ?? "root",
+      permissoes: matrizInicial(novoPapel),
+      perfis: perfisPermitidos(novoPapel),
     });
     setAdicionando(false);
     if (!r.ok) {
@@ -130,6 +153,69 @@ export default function Acessos() {
     }
     toast.success(`Acesso removido: ${item.email}.`);
     void carregar();
+  }
+
+  async function abrirEditor(item: EmailLiberado) {
+    setEditando(item);
+    const cfg = await buscarConfigAcesso(item.email, item.papel);
+    setConfigEditando(cfg);
+    setMatrizEditando(normalizaPermissoes(cfg.permissoes));
+    setPerfisEditando(cfg.perfis);
+  }
+
+  function fecharEditor() {
+    setEditando(null);
+    setConfigEditando(null);
+    setMatrizEditando(null);
+    setPerfisEditando([]);
+  }
+
+  function alternarPerfil(perfil: Perfil) {
+    setPerfisEditando(atual =>
+      atual.includes(perfil)
+        ? atual.filter(item => item !== perfil)
+        : [...atual, perfil]
+    );
+  }
+
+  function alternarPermissao(
+    perfil: Perfil,
+    path: string,
+    campo: "ver" | "acessar"
+  ) {
+    setMatrizEditando(atual => {
+      if (!atual) return atual;
+      const linha = atual[perfil]?.[path] ?? { ver: false, acessar: false };
+      return {
+        ...atual,
+        [perfil]: {
+          ...(atual[perfil] ?? {}),
+          [path]: { ...linha, [campo]: !linha[campo] },
+        },
+      };
+    });
+  }
+
+  async function salvarEditor() {
+    if (!editando || !matrizEditando) return;
+    if (perfisEditando.length === 0) {
+      toast.error("Selecione ao menos um perfil para este acesso.");
+      return;
+    }
+    setSalvandoConfig(true);
+    const r = await salvarConfigAcesso({
+      email: editando.email,
+      permissoes: matrizEditando,
+      perfis: perfisEditando,
+      liberadoPor: identidade ?? "root",
+    });
+    setSalvandoConfig(false);
+    if (!r.ok) {
+      toast.error(r.erro ?? "Falha ao salvar o acesso.");
+      return;
+    }
+    toast.success(`Acesso personalizado de ${editando.email} salvo.`);
+    fecharEditor();
   }
 
   return (
@@ -178,10 +264,11 @@ export default function Acessos() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-xs text-muted-foreground">
-            Adicione um e-mail fora do domínio padrão como usuário ou gestor. Ele
-            poderá entrar informando esse endereço na porta de entrada. Root é um
-            e-mail único, fixado no banco — não pode ser concedido aqui. Sem Auth,
-            a liberação autoriza o endereço declarado — não prova a posse da caixa.
+            Adicione um e-mail fora do domínio padrão como usuário ou gestor. Cada
+            e-mail recebe uma matriz própria: o que for personalizado aqui não
+            muda a config global nem o acesso de outra pessoa. Root é um e-mail
+            único, fixado no banco. Sem Auth, a liberação autoriza o endereço
+            declarado — não prova a posse da caixa.
           </p>
 
           <form onSubmit={adicionar} className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
@@ -224,7 +311,7 @@ export default function Acessos() {
                   <TableHead className="w-[100px]">Papel</TableHead>
                   <TableHead className="w-[180px]">Liberado por</TableHead>
                   <TableHead className="w-[150px]">Data</TableHead>
-                  <TableHead className="w-[110px]">Ação</TableHead>
+                  <TableHead className="w-[230px]">Ação</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -239,15 +326,25 @@ export default function Acessos() {
                       {item.created_at ? formatarDataHora(item.created_at) : "—"}
                     </TableCell>
                     <TableCell>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 border-red-200 px-2 text-red-600 hover:bg-red-50"
-                        disabled={removendo === item.email}
-                        onClick={() => void remover(item)}
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" /> Remover
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2"
+                          onClick={() => void abrirEditor(item)}
+                        >
+                          <Settings2 className="mr-1 h-3.5 w-3.5" /> Personalizar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 border-red-200 px-2 text-red-600 hover:bg-red-50"
+                          disabled={removendo === item.email}
+                          onClick={() => void remover(item)}
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" /> Remover
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -269,6 +366,104 @@ export default function Acessos() {
           )}
         </CardContent>
       </Card>
+
+      {editando && configEditando && matrizEditando && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between gap-2 text-sm">
+              <span className="flex items-center gap-2">
+                <Settings2 className="h-4 w-4 text-[#ee4d2d]" />
+                Acesso de {editando.email}
+              </span>
+              <Button variant="ghost" size="sm" onClick={fecharEditor} aria-label="Fechar editor">
+                <X className="h-4 w-4" />
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xs text-muted-foreground">
+              Matriz exclusiva deste e-mail
+              {configEditando.personalizado ? " (personalizada)" : " (cópia inicial dos padrões)"}.
+              Alterar aqui não afeta a config global nem outro acesso. A tela
+              "Meu acesso" de cada pessoa é sempre liberada.
+            </p>
+
+            <div className="flex flex-wrap gap-4">
+              {perfisPermitidos(editando.papel).map(perfil => (
+                <label key={perfil} className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={perfisEditando.includes(perfil)}
+                    onChange={() => alternarPerfil(perfil)}
+                  />
+                  {labelDoPerfil(perfil)}
+                </label>
+              ))}
+            </div>
+
+            {perfisEditando.map(perfil => (
+              <div key={perfil} className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Rota</TableHead>
+                      <TableHead className="w-[100px]">Ver no menu</TableHead>
+                      <TableHead className="w-[100px]">Abrir tela</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {catalogoAcessos().map(({ path, label }) => {
+                      const fixo = path === CAMINHO_MEU_ACESSO;
+                      const permissao = matrizEditando[perfil]?.[path] ?? {
+                        ver: false,
+                        acessar: false,
+                      };
+                      return (
+                        <TableRow key={path}>
+                          <TableCell className="text-xs">
+                            {label}{" "}
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {path}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <input
+                              type="checkbox"
+                              aria-label={`Ver ${path} como ${perfil}`}
+                              checked={fixo || permissao.ver}
+                              disabled={fixo}
+                              onChange={() => alternarPermissao(perfil, path, "ver")}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <input
+                              type="checkbox"
+                              aria-label={`Abrir ${path} como ${perfil}`}
+                              checked={fixo || permissao.acessar}
+                              disabled={fixo}
+                              onChange={() => alternarPermissao(perfil, path, "acessar")}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            ))}
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={fecharEditor}>
+                Cancelar
+              </Button>
+              <Button size="sm" onClick={() => void salvarEditor()} disabled={salvandoConfig}>
+                <Check className="mr-2 h-3.5 w-3.5" />
+                {salvandoConfig ? "Salvando…" : "Salvar acesso"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardContent className="p-0">

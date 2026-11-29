@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Papel } from "@shared/permissions";
+import type { Papel, Perfil, Permissoes } from "@shared/permissions";
 
 /** Root é fixo no banco; a tela só pode conceder gestor ou usuário. */
 export type PapelLiberavel = Exclude<Papel, "root">;
@@ -22,12 +22,16 @@ function papelSeguro(valor: unknown): Papel {
 
 /**
  * A liberação passa pelas RPCs porque a tabela não aceita INSERT/DELETE do
- * cliente e as linhas podem estar fora do domínio liberado no RLS.
+ * cliente e as linhas podem estar fora do domínio liberado no RLS. A tela
+ * envia a matriz inicial: a trigger cria a linha em branco e a RPC grava a
+ * cópia, que passa a viver só neste e-mail.
  */
 export async function adicionarEmailParticular(input: {
   email: string;
   papel: PapelLiberavel;
   liberadoPor: string;
+  permissoes?: Permissoes;
+  perfis?: Perfil[];
 }): Promise<{ ok: boolean; erro?: string }> {
   const db = supabase;
   if (!db) return { ok: false, erro: "Supabase não configurado neste build." };
@@ -35,6 +39,8 @@ export async function adicionarEmailParticular(input: {
     p_email: input.email,
     p_papel: input.papel,
     p_liberado_por: input.liberadoPor,
+    p_permissoes: input.permissoes ?? null,
+    p_perfis: input.perfis ?? null,
   });
   if (error) return { ok: false, erro: error.message };
   const r = (data ?? {}) as RespostaRpc;

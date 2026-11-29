@@ -29,6 +29,7 @@ import { limparChaveDaUrl } from "@/lib/apiKey";
 import { registrarLog } from "@/lib/logs";
 import { papelLiberado } from "@/lib/acessoParticular";
 import { buscarRootEmail } from "@/lib/rootEmail";
+import { buscarConfigAcesso } from "@/lib/acessoConfig";
 
 /**
  * Identificação e permissões na ponta do cliente.
@@ -137,8 +138,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
         staleTime: 30_000,
       });
 
-  const configCarregando = consulta.isPending || consulta.isLoading;
-  const config = consulta.data?.config ?? configPadrao();
+  const configBase = consulta.data?.config ?? configPadrao();
   const persisted = consulta.data?.persisted ?? false;
 
   const [identidade, setIdentidade] = useState<string | null>(() =>
@@ -156,10 +156,36 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
   );
   const [papelExterno, setPapelExterno] = useState<Papel | null>(lerPapelExterno);
 
-  const papelBase = identidade ? papelDoEmail(identidade, config) : null;
+  const papelBase = identidade ? papelDoEmail(identidade, configBase) : null;
   const papel: Papel | null =
     papelBase ?? (identidade && aprovadoExterno ? (papelExterno ?? "usuario") : null);
-  const perfisDisponiveis = papel ? perfisPermitidos(papel) : [];
+
+  // E-mails liberados fora do domínio têm matriz própria no banco. Enquanto
+  // ela não chega, a config global responde só como ponto de partida — o
+  // guardião fica em carregando para não aplicar permissão emprestada.
+  const deveBuscarConfig =
+    !isGasRuntime && Boolean(identidade) && papel !== null && papel !== "root";
+  const consultaConfigUsuario = useQuery({
+    queryKey: ["acesso-config", identidade, papel],
+    queryFn: () => buscarConfigAcesso(identidade ?? "", papel ?? "usuario"),
+    enabled: deveBuscarConfig,
+    staleTime: 30_000,
+  });
+  const configCarregando =
+    consulta.isPending ||
+    consulta.isLoading ||
+    (deveBuscarConfig && consultaConfigUsuario.isLoading);
+  const config = useMemo<ConfigAcessos>(() => {
+    const propria = consultaConfigUsuario.data;
+    if (!propria || papel === "root") return configBase;
+    return { ...configBase, permissoes: propria.permissoes };
+  }, [configBase, consultaConfigUsuario.data, papel]);
+  const perfisPermitidosDoSistema = papel ? perfisPermitidos(papel) : [];
+  const perfisDisponiveis = consultaConfigUsuario.data?.perfis.length
+    ? perfisPermitidosDoSistema.filter(perfil =>
+        consultaConfigUsuario.data?.perfis.includes(perfil)
+      )
+    : perfisPermitidosDoSistema;
 
   // Chave da URL some da barra de endereços assim que a pessoa já está
   // identificada — inclusive quando abre um link com chave estando logada.

@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Search,
+  UserRound,
   Settings,
   Settings2,
   Shield,
@@ -25,7 +26,12 @@ import {
   managementItemIsActive,
   type ManagementNode,
 } from "@shared/management";
-import { labelDoPerfil, CAMINHO_LOGS, CAMINHO_ACESSOS } from "@shared/permissions";
+import {
+  labelDoPerfil,
+  CAMINHO_LOGS,
+  CAMINHO_ACESSOS,
+  CAMINHO_MEU_ACESSO,
+} from "@shared/permissions";
 import { useLayoutMode, type LayoutMode } from "@/contexts/LayoutContext";
 import { useAccess } from "@/contexts/AccessContext";
 import { registrarLog } from "@/lib/logs";
@@ -173,6 +179,7 @@ function getActiveLabel(currentPath: string): string {
   if (currentPath === "/sobre") return "SOBRE";
   if (currentPath === CAMINHO_LOGS) return "LOGS DE USUÁRIO";
   if (currentPath === CAMINHO_ACESSOS) return "GESTÃO DE ACESSOS";
+  if (currentPath === CAMINHO_MEU_ACESSO) return "MEU ACESSO";
   return findManagementPage(currentPath)?.label ?? "GESTÃO";
 }
 
@@ -258,6 +265,7 @@ function TopNav({
   const toolsVisiveis = itensTools.filter(item => podeVer(item.path));
   const mostraLogs = podeVer(CAMINHO_LOGS);
   const mostraAcessos = podeVer(CAMINHO_ACESSOS);
+  const mostraMeuAcesso = podeVer(CAMINHO_MEU_ACESSO);
 
   /*
    * Clicar fora retrai os submenus.
@@ -461,7 +469,9 @@ function TopNav({
           >
             <button
               className={
-                rotaAtiva(CAMINHO_LOGS) || rotaAtiva(CAMINHO_ACESSOS)
+                rotaAtiva(CAMINHO_LOGS) ||
+                rotaAtiva(CAMINHO_ACESSOS) ||
+                rotaAtiva(CAMINHO_MEU_ACESSO)
                   ? "active nav-dropdown-trigger"
                   : "nav-dropdown-trigger"
               }
@@ -482,6 +492,18 @@ function TopNav({
               >
                 PREFERÊNCIAS
               </button>
+              {mostraMeuAcesso && (
+                <button
+                  type="button"
+                  className={rotaAtiva(CAMINHO_MEU_ACESSO) ? "active" : ""}
+                  onClick={() => {
+                    selectNav(CAMINHO_MEU_ACESSO);
+                    setConfigOpen(false);
+                  }}
+                >
+                  MEU ACESSO
+                </button>
+              )}
               {mostraAcessos && (
                 <button
                   type="button"
@@ -579,6 +601,7 @@ function SideNav({
   const toolsVisiveis = itensTools.filter(item => podeVer(item.path));
   const mostraLogs = podeVer(CAMINHO_LOGS);
   const mostraAcessos = podeVer(CAMINHO_ACESSOS);
+  const mostraMeuAcesso = podeVer(CAMINHO_MEU_ACESSO);
   const isManagementActive = itensMenu.some(item =>
     managementItemIsActive(item, currentPath)
   );
@@ -751,6 +774,17 @@ function SideNav({
           <Settings2 size={18} />
           <span>Preferências</span>
         </button>
+        {mostraMeuAcesso && (
+          <button
+            type="button"
+            className={rotaAtiva(CAMINHO_MEU_ACESSO) ? "active" : ""}
+            onClick={() => onNavigate(CAMINHO_MEU_ACESSO)}
+          >
+            <UserRound size={18} />
+            <span>MEU ACESSO</span>
+            {rotaAtiva(CAMINHO_MEU_ACESSO) && <span className="active-line" />}
+          </button>
+        )}
         {/* Mesmo item do grupo CONFIGURAÇÕES da barra superior; aparece só
             com o "ver" liberado para o perfil ativo. */}
         {mostraAcessos && (
