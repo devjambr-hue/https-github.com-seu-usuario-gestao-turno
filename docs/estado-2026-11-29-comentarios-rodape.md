@@ -52,6 +52,19 @@ mantido se a renomeação pudesse afetar a API pública.
 - Backup do estado anterior: branch `backup/pre-comentarios-2026-11-29` (`60cd0e0`).
 
 ## GitHub
-Ainda não foi possível publicar: não há `remote` configurado, `gh` não está
-instalado e não há token/credencial do GitHub nesta máquina. Para o push bastam
-a URL do repositório e um PAT com permissão de escrita (ou `gh auth login`).
+O `remote` `origin` já aponta para
+`https://github.com/devjambr-hue/https-github.com-seu-usuario-gestao-turno.git`
+(repo público, vazio, branch padrão `main`) e o branch local foi renomeado de
+`master` para `main`, então o push não terá conflito.
+
+O push ainda não foi feito porque esta máquina não tem sessão do GitHub, `gh`
+instalado nem credencial salva. Para completar em um comando:
+
+```
+pwsh -File scripts/publicar-github.ps1
+```
+
+O script pede o PAT de forma oculta, faz `push -u origin main` com o token
+apenas nesse comando (`git -c`) e com `credential.helper=` desativado, de modo
+que nada fica salvo no `.git/config` nem no Credential Manager. PAT clássico:
+escopo `repo` (ou `public_repo`); *fine-grained*: `Contents: write`.
