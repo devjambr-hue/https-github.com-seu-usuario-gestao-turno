@@ -38,6 +38,9 @@ import {
  * propósito: a passagem é sobre o que *não* cabe no plano — a decisão do momento,
  * o boato do turno, a caixa que ficou meio contada. Um checklist gerado
  * automaticamente seria mais bonito e menos verdadeiro.
+ *
+ * A data é a da troca, não a do turno inteiro: tem turno que termina no dia
+ * seguinte, e o registro precisa apontar um momento só.
  */
 
 /** O turno padrão só pode ser o fallback até a escala chegar do servidor. */
@@ -563,7 +566,7 @@ export default function PassagemTurno() {
           <div className="p-5 flex-1">
             {/*
                 Resumo do que já foi preenchido no Informe, escrito aqui para não
-                obligar ninguém a repetir a mesma informação na lista. É leitura:
+                obrigar ninguém a repetir a mesma informação na lista. É leitura:
                 os campos do Informe são a fonte, e editar esta página não
                 desfaz o que foi digitado lá. Aparece e some junto com eles.
 

@@ -80,6 +80,7 @@ function ResumoPresencaDonut({ metricas }: ResumoPresencaDonutProps) {
 
   const donutData = linhas.map(r => ({
     name: r.colaborador,
+    // Garante fatia visível no gráfico mesmo sem presentes; o tooltip usa `real`.
     value: Math.max(r.presente, 1),
     real: r.presente,
     previsto: r.previsto,
@@ -426,6 +427,7 @@ export default function PlanoInventario() {
   const atualizarNomesLinha = useCallback(
     (linhaId: string, nomes: string[]) => {
       const derivados = nomesDerivadosPorLinhaId[linhaId] ?? [];
+      // Salva só o delta em relação ao cadastro para não duplicar dados vindos do Supabase.
       const override = calcularOverride(derivados, nomes);
 
       const porLinha = { ...(overridesNomes[turnoSelecionado] ?? {}) };

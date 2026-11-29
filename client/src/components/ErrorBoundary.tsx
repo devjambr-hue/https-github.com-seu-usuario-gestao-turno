@@ -22,6 +22,7 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   render() {
+    // O stack fica na tela porque o reload apaga o console; é o registro que sobra para reportar o erro.
     if (this.state.hasError) {
       return (
         <div className="flex items-center justify-center min-h-screen p-8 bg-background">

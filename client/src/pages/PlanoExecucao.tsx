@@ -30,6 +30,9 @@ import type { ActionStatus, CardExecucao } from "@shared/planoAcao";
  * Kanban de execução. Cada ação do Plano de Ação 5W2H vira um card, e a coluna do
  * card é o status da ação — o mesmo `ActionStatus` da tabela. Arrastar o card é
  * só outra forma de escrever aquele status, então os dois lugares nunca discordam.
+ *
+ * Os cards nascem das linhas da matriz, por isso o provider do plano precisa
+ * estar montado antes do de execução (ver `ExecucaoContext`).
  */
 
 const CUSTO_VAZIO = "—";
@@ -440,6 +443,8 @@ export default function PlanoExecucao() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  // O array de cards só muda quando o conteúdo muda; com o memo, arrastar (que
+  // mexe apenas em `arrastando`) não refaz as listas das quatro colunas.
   const porStatus = useMemo(() => {
     const mapa = new Map<ActionStatus, CardExecucao[]>();
     for (const coluna of COLUNAS_KANBAN) mapa.set(coluna.status, []);
@@ -453,7 +458,7 @@ export default function PlanoExecucao() {
   /**
    * O card do diálogo, relido do estado a cada render. Se ele não existir mais —
    * a cópia foi removida enquanto o diálogo estava aberto — o `?? null` faz o
-   * diálogo fechar, em vez de deixar um formulário orphaned na tela.
+   * diálogo fechar, em vez de deixar um formulário órfão na tela.
    */
   const detalhe = detalheId
     ? (cards.find(card => card.id === detalheId) ?? null)

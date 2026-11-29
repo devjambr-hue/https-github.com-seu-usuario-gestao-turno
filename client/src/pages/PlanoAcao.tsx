@@ -249,7 +249,7 @@ function Linha5W2H({
   );
 }
 
-/** A tabela 5W2H de um bloco, com o total e o botão de somar ação. */
+/** A tabela 5W2H de um bloco, com o botão de somar ação. */
 function Tabela5W2H({
   rows,
   rotulo,

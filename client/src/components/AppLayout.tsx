@@ -31,6 +31,7 @@ import { useAccess } from "@/contexts/AccessContext";
 import { registrarLog } from "@/lib/logs";
 import AccessDenied from "./AccessDenied";
 import PerfilSwitcher from "./PerfilSwitcher";
+import Rodape from "./Rodape";
 
 const itemSkHunter = { label: "SKU HUNTER", icon: Boxes, path: "/" };
 
@@ -853,6 +854,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             setMode={setMode}
           />
           {conteudo}
+          <Rodape />
         </>
       ) : (
         <div className="side-layout">
@@ -876,6 +878,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               </button>
             </div>
             {conteudo}
+            <Rodape />
           </div>
         </div>
       )}

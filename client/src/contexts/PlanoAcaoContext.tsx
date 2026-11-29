@@ -49,6 +49,8 @@ function carregarGrupos(): ActionPlanGroup[] {
 
 export const PlanoAcaoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [groups, setGroups] = useState<ActionPlanGroup[]>(carregarGrupos);
+  // Enquanto a leitura remota não termina, a persistência fica parada: salvar
+  // antes disso sobrescreveria o plano do Supabase com o estado local inicial.
   const [loaded, setLoaded] = useState(!isSupabaseEnabled);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -73,7 +75,8 @@ export const PlanoAcaoProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
   }, []);
 
-  // Persiste no localStorage + Supabase (debounced)
+  // localStorage é escrito sempre: é a fonte usada na abertura e o fallback
+  // quando o Supabase está fora. O upsert tem debounce para não disparar por tecla.
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));

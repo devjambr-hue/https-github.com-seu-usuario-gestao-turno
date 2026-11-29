@@ -14,6 +14,8 @@ export interface SolicitacaoAcesso {
   created_at: string;
 }
 
+// O select vem do PostgREST e pode trazer registros de uma versão antiga do
+// schema; status desconhecido cai como "pendente" e linha sem id/e-mail sai.
 function normalizar(rows: unknown): SolicitacaoAcesso[] {
   if (!Array.isArray(rows)) return [];
   return rows
@@ -41,10 +43,14 @@ export async function solicitarAcesso(input: {
 }): Promise<{ ok: boolean; erro?: string }> {
   const db = supabase;
   if (!db) return { ok: false, erro: "Supabase não configurado neste build." };
+  // Normaliza igual à checagem de liberação, senão a aprovação do root não bate
+  // com o e-mail consultado no login; 254 é o teto RFC para e-mail.
   const email = input.email.trim().toLowerCase().slice(0, 254);
   if (!email) return { ok: false, erro: "Informe um e-mail." };
   const nome = input.nome?.trim().slice(0, 120) || null;
   const motivo = input.motivo?.trim().slice(0, 500) || null;
+  // A porta de entrada só registra a intenção; quem decide é o root, e a
+  // aprovação também insere em emails_liberados (ver aprovarSolicitacao).
   const { error } = await db.from("solicitacoes_acesso").insert({
     email,
     nome,
@@ -72,6 +78,11 @@ export async function listarSolicitacoesAcesso(): Promise<{
   return { itens: normalizar(data ?? []) };
 }
 
+/**
+ * A liberação é só uma permissão em `emails_liberados`: não existe SSO/OAuth
+ * aqui, então aprovar um e-mail não prova que a caixa realmente existe.
+ * Qualquer falha conta como "não liberado" para não abrir acesso por acidente.
+ */
 export async function verificarEmailLiberado(email: string): Promise<boolean> {
   const db = supabase;
   if (!db) return false;
@@ -91,6 +102,9 @@ export async function aprovarSolicitacao(
 ): Promise<{ ok: boolean; erro?: string; email?: string }> {
   const db = supabase;
   if (!db) return { ok: false, erro: "Supabase não configurado neste build." };
+  // Vai pela RPC porque marcar a solicitação e liberar o e-mail em
+  // emails_liberados precisam andar juntos; feito do cliente, uma falha no
+  // meio deixaria as duas tabelas divergentes.
   const { data, error } = await db.rpc("james_aprovar_solicitacao", {
     p_id: id,
     p_decidido_por: decididoPor,

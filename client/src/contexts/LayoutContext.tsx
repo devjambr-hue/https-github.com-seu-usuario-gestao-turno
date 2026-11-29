@@ -12,6 +12,8 @@ const STORAGE_KEY = "smart-inventory-layout-mode";
 const LayoutContext = createContext<LayoutContextType | undefined>(undefined);
 
 export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // localStorage pode lançar (modo privado, storage bloqueado): um dado
+  // inacessível não pode impedir a abertura do app.
   const [mode, setModeState] = useState<LayoutMode>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -26,7 +28,7 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       localStorage.setItem(STORAGE_KEY, newMode);
     } catch {
-      // Ignore storage write errors
+      // Sem storage, a escolha vale só nesta sessão; a interface segue normal.
     }
   };
 
@@ -34,7 +36,7 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       localStorage.setItem(STORAGE_KEY, mode);
     } catch {
-      // Ignore storage write errors
+      // Sem storage, a escolha vale só nesta sessão; a interface segue normal.
     }
   }, [mode]);
 

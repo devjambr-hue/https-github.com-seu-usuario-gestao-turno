@@ -29,6 +29,8 @@ export function useComposition<
     onCompositionEnd: originalOnCompositionEnd,
   } = options;
 
+  // usePersistFn mantém a identidade dos handlers estável quando eles viram
+  // props de input, mas lê os callbacks de `options` da renderização atual.
   const c = useRef(false);
   const timer = useRef<TimerResponse | null>(null);
   const timer2 = useRef<TimerResponse | null>(null);
@@ -47,7 +49,8 @@ export function useComposition<
   });
 
   const onCompositionEnd = usePersistFn((e: React.CompositionEvent<T>) => {
-    // 使用两层 setTimeout 来处理 Safari 浏览器中 compositionEnd 先于 onKeyDown 触发的问题
+    // No Safari, compositionEnd pode chegar antes do onKeyDown da tecla que
+    // confirmou a palavra; liberar a composição no mesmo tick deixaria o Enter vazar.
     timer.current = setTimeout(() => {
       timer2.current = setTimeout(() => {
         c.current = false;
@@ -57,7 +60,8 @@ export function useComposition<
   });
 
   const onKeyDown = usePersistFn((e: React.KeyboardEvent<T>) => {
-    // 在 composition 状态下，阻止 ESC 和 Enter（非 shift+Enter）事件的冒泡
+    // Durante a composição, Enter e ESC pertencem ao IME: deixar subir
+    // confirmaria o formulário antes de a palavra terminar.
     if (
       c.current &&
       (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey))

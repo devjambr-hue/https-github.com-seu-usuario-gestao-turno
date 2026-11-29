@@ -253,6 +253,7 @@ export const TabelaHeadcount: React.FC<Props> = ({
         `"${l.colaborador}",${l.previsto},${l.presente},${l.absenteismo},"${formatarPercentual(l.porcentagemPresenca)}"`
       );
     });
+    // BOM para o Excel no Windows reconhecer acentuação em UTF-8.
     const blob = new Blob([`\uFEFF${lines.join("\n")}`], {
       type: "text/csv;charset=utf-8",
     });

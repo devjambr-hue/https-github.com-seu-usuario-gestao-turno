@@ -24,7 +24,8 @@ import { formatarDataHora } from "@/lib/logs";
  * Gestão de acessos (root/programador).
  * Lista solicitações de acesso enviadas pela porta de entrada e permite
  * aprovar ou recusar. Na aprovação, o e-mail (mesmo fictício/fora do domínio)
- * é liberado para entrada e registrado em `emails_liberados`.
+ * é liberado para entrada e registrado em `emails_liberados` — aprovar não
+ * comprova posse da caixa, só autoriza o e-mail declarado no pedido.
  */
 export default function Acessos() {
   const { identidade } = useAccess();

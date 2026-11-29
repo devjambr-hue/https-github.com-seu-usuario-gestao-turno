@@ -30,7 +30,9 @@ import {
  * paginada por data — o banco guarda tudo, a tela mostra o recorte pedido.
  *
  * O acesso é restrito a gestor/root pela matriz de permissões (`/logs` nasce
- * fechada para operador, ver `shared/permissions.ts`).
+ * fechada para operador, ver `shared/permissions.ts`). O histórico fica no
+ * Supabase; nenhum detalhe pode carregar chave de API — quem lê esta tela não
+ * deveria herdar credencial por causa de um log.
  */
 
 type Periodo = "hoje" | "7" | "30" | "tudo";
@@ -99,11 +101,16 @@ export default function Logs() {
 
   useEffect(() => {
     void listarUsuariosDoLog().then(setUsuarios);
+    // Outra pessoa pode ter gerado log enquanto a aba estava em segundo plano;
+    // voltar a ela atualiza a janela sem depender do botão Recarregar.
     const aoFocar = () => void carregar();
     window.addEventListener("focus", aoFocar);
     return () => window.removeEventListener("focus", aoFocar);
   }, [carregar]);
 
+  // `eventos` é a contagem do banco; `noDia` e `pessoas` vêm só do recorte
+  // carregado (no máximo LIMITE linhas). Não são o mesmo universo de propósito:
+  // o total responde quantos houve, os outros descrevem o que está na tela.
   const resumo = useMemo(() => {
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);

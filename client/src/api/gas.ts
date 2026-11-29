@@ -1,5 +1,7 @@
 import type { InventoryRow } from "@shared/inventoryGas";
 
+// Adaptador de google.script.run: nesta versão isolada não há endpoint GAS.
+// Os nomes chamados abaixo são funções expostas pelo script da planilha.
 declare global {
   interface Window {
     google?: {
@@ -21,6 +23,8 @@ function callGas<T>(func: string, ...args: any[]): Promise<T> {
       reject(new Error("google.script.run não está disponível"));
       return;
     }
+    // Os dois `with*Handler` devolvem o próprio `run`, por isso o encadeamento
+    // termina na função chamada pelo nome.
     g.run
       .withSuccessHandler((res: T) => resolve(res))
       .withFailureHandler((err: any) => {

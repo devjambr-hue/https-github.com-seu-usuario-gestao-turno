@@ -53,6 +53,7 @@ function carregar(): BotaoGrade[] {
     const lista = normalizarLista(dados);
     return lista.length ? lista : padrao();
   } catch {
+    // JSON corrompido não pode travar a abertura da Home.
     return padrao();
   }
 }
@@ -65,6 +66,7 @@ function salvar(lista: BotaoGrade[]) {
   }
 }
 
+// Só http(s) sai do app; qualquer outro valor é tratado como rota interna.
 function ehExterno(link: string) {
   return /^https?:\/\//i.test(link);
 }
@@ -125,15 +127,17 @@ export default function Home() {
   const [novoPopupTrilhaUrl, setNovoPopupTrilhaUrl] = useState("");
   const [qtdCriar, setQtdCriar] = useState(5);
   const [popupAlarme, setPopupAlarme] = useState<number | null>(null);
+  // Dispensar cala o aviso só nesta sessão; ao recarregar, ele pode aparecer de novo.
   const [dispensados, setDispensados] = useState<Set<number>>(new Set());
 
   const itensRef = useRef(itens);
   itensRef.current = itens;
   const arrastando = useRef<number | null>(null);
+  // O click emitido logo após soltar um botão precisa ser ignorado; por isso um ref, não state.
   const houveArrasto = useRef(false);
   const inputArquivoRef = useRef<HTMLInputElement>(null);
 
-  // Persistência remota: a grade passa a ser global e permanente no Supabase.
+  // Persistência remota: uma única linha em `home_grade` (id `principal`) serve para todo mundo.
   const [sincronismo, setSincronismo] = useState<
     "carregando" | "sincronizado" | "salvando" | "erro" | "local"
   >("carregando");
@@ -142,6 +146,7 @@ export default function Home() {
   const timerRemotoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const versaoRef = useRef(0);
 
+  // Sem SSO, a identidade é declarada no cliente; o valor vai como autor da gravação.
   function identidadeAtual(): string {
     try {
       return localStorage.getItem(IDENTIDADE_STORAGE_KEY) || getOwnerEmail();
@@ -200,9 +205,11 @@ export default function Home() {
     pendenteRef.current = true;
     setSincronismo("salvando");
     if (timerRemotoRef.current) clearTimeout(timerRemotoRef.current);
+    // Arrastar ou digitar gera vários estados seguidos; esperar um pouco evita uma gravação por estado.
     timerRemotoRef.current = setTimeout(() => {
       void salvarGradeRemota(itensRef.current, identidadeAtual()).then(
         ({ ok }) => {
+          // Uma resposta atrasada não pode mudar o indicador da versão mais recente.
           if (versao !== versaoRef.current) return;
           if (!ok) {
             setSincronismo("erro");
@@ -238,7 +245,7 @@ export default function Home() {
 
   useEffect(() => {
     salvar(itens);
-    // mostra pop-up para alarmes ativos ainda não dispensados, respeitando o horário
+    // Reavalia os alarmes a cada mudança; `dispensados` impede insistir no mesmo aviso.
     if (popupAlarme === null) {
       const agora = new Date();
       const agoraMin = agora.getHours() * 60 + agora.getMinutes();
@@ -269,6 +276,8 @@ export default function Home() {
     const verificar = () => {
       const lista = itensRef.current;
       const agora = new Date();
+      // getDay() e `alarmeDias` usam 0 = domingo; a data em `alarmeDisparadoEm`
+      // limita cada alarme a um aviso por dia, mesmo com a checagem a cada 30s.
       const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
       const agoraMin = agora.getHours() * 60 + agora.getMinutes();
       for (let i = 0; i < lista.length; i++) {
@@ -420,6 +429,7 @@ export default function Home() {
     try {
       const texto = await arquivo.text();
       const dados = JSON.parse(texto);
+      // Vários formatos de arquivo são aceitos de propósito: o normalizador converte tudo para o modelo atual.
       const origem = Array.isArray(dados)
         ? dados
         : Array.isArray(dados?.botoes)
@@ -600,6 +610,7 @@ export default function Home() {
         alarme: formAlarme,
         alarmeHorario: horario,
         alarmeDias: dias,
+        // Se o horário ou os dias mudaram, o disparo de hoje não serve mais.
         alarmeDisparadoEm:
           !formAlarme || horarioMudou || alarmeMudou || diasMudou
             ? ""
@@ -687,11 +698,13 @@ export default function Home() {
 
   function aoSoltar() {
     arrastando.current = null;
+    // Mantém a guarda por um pouco mais: o click pós-drag chega depois do dragend.
     window.setTimeout(() => {
       houveArrasto.current = false;
     }, 100);
   }
 
+  // --- Grade, edição e pop-ups ---
   return (
     <main className="page-shell max-w-[1400px] mx-auto px-4 sm:px-8 py-8">
       <div className="welcome-row flex flex-wrap justify-between items-end gap-6 mb-8">

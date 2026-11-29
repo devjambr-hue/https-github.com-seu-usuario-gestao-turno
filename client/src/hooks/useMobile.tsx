@@ -8,6 +8,8 @@ export function useIsMobile() {
   );
 
   React.useEffect(() => {
+    // max-width é inclusivo: 767 casa com o `innerWidth < 768` do estado;
+    // com 768 na media query, a fronteira discordaria em 1 pixel.
     const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
     const onChange = () => {
       setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);

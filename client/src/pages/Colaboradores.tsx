@@ -167,6 +167,8 @@ export default function Colaboradores() {
   };
 
   const editar = (c: Colaborador) => {
+    // Se a função não está na lista configurada, abre o campo livre para não
+    // perder valores legados ou digitados manualmente antes do cadastro existir.
     const funcaoConhecida = funcoes.some(
       f => normalizarTexto(f.nome) === normalizarTexto(c.funcao)
     );

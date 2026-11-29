@@ -22,6 +22,8 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
   startLogin();
 };
 
+// Sessão expirada não surge num componente: o erro chega pelo cache do React
+// Query. Tratar aqui, na raiz, cobre qualquer query ou mutation do app.
 queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.query.state.error;

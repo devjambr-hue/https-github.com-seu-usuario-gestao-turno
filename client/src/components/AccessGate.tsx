@@ -140,6 +140,8 @@ export default function AccessGate() {
       return;
     }
 
+    // O domínio é o caminho normal; esta consulta cobre quem o root liberou fora
+    // dele. Pedido pendente não entra: a aprovação é que grava em `emails_liberados`.
     setValidando(true);
     const liberado = await verificarEmailLiberado(digitado);
     setValidando(false);
@@ -163,6 +165,8 @@ export default function AccessGate() {
       toast.error("Informe o e-mail para solicitar acesso.");
       return;
     }
+    // Reaproveita o e-mail digitado na entrada — quem foi negado não redigita.
+    // O envio só cria a solicitação pendente; quem libera é o root.
     setEnviandoSolicitacao(true);
     const r = await solicitarAcesso({
       email,

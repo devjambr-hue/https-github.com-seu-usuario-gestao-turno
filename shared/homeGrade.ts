@@ -37,6 +37,8 @@ export interface BotaoGrade {
 export function normalizarLista(dados: unknown): BotaoGrade[] {
   if (!Array.isArray(dados)) return [];
   return dados
+    // Teto também usado pela UI: limita o jsonb salvo e evita que um modelo
+    // importado grande demais trave a edição da grade.
     .slice(0, MAX_BOTOES)
     .map((item, i) => {
       if (!item || typeof item !== "object") return null;
@@ -85,6 +87,7 @@ export function normalizarLista(dados: unknown): BotaoGrade[] {
                   !!x && typeof x === "object"
               )
               .map((x: Record<string, unknown>): TrilhaItem => {
+                // Itens de trilha antigos guardavam o rótulo em `texto`.
                 const titulo =
                   typeof x.titulo === "string"
                     ? x.titulo.trim().slice(0, 120)
