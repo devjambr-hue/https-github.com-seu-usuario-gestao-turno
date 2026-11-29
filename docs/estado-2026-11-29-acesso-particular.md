@@ -7,15 +7,17 @@ acesso e o root aprovasse. A tela `/acessos` não tinha como adicionar um
 endereço diretamente, e o papel era sempre `usuario`.
 
 Agora o root adiciona e remove e-mails na própria `/acessos` e escolhe o papel
-no momento: **usuário**, **gestor** ou **root**. A liberação continua gravada em
+no momento: **usuário** ou **gestor**. Root não é concedido por esta tela: é um
+e-mail único, lido do banco. A liberação continua gravada em
 `public.emails_liberados`; a porta de entrada consulta o papel gravado e aplica
 as permissões correspondentes. Remover a linha revoga o acesso na próxima
 validação (recarregar a página ou entrar novamente).
 
 ## Regras de negócio
 
-- E-mails do domínio padrão continuam seguindo `shared/permissions.ts`; o root
-  e os gestores ali cadastrados não precisam de liberação extra.
+- E-mails do domínio padrão continuam seguindo `shared/permissions.ts`; os
+  gestores ali cadastrados não precisam de liberação extra. O root vem da RPC
+  `james_root_email()` e pode estar fora do domínio.
 - Um e-mail liberado fora do domínio entra informando o próprio endereço na
   porta de entrada — não há senha nem OAuth nesta etapa.
 - O papel vem do banco (`emails_liberados.papel`) e também fica em
@@ -34,7 +36,7 @@ passam por funções `SECURITY DEFINER`:
 
 | RPC | Uso |
 |---|---|
-| `james_adicionar_email` | adiciona/atualiza e-mail e papel |
+| `james_adicionar_email` | adiciona/atualiza e-mail como usuário ou gestor (recusa root) |
 | `james_remover_email` | remove a liberação |
 | `james_listar_emails_liberados` | lista e-mails, papéis e quem liberou |
 | `james_papel_liberado` | devolve o papel de um e-mail na porta de entrada |
@@ -42,12 +44,16 @@ passam por funções `SECURITY DEFINER`:
 Migrations aplicadas no projeto Supabase pessoal `memwdkhzghbzzymnabsc`:
 
 - `20261129160001_acesso_particular.sql` — aplicada como `acesso_particular`:
-  coluna `papel` com `check in ('root','gestor','usuario')` e as quatro RPCs.
+  coluna `papel` e as quatro RPCs. O `check` foi depois endurecido para apenas
+  `('gestor','usuario')` pela migration de root único.
 - `20261129160002_logs_email_liberado.sql` — aplicada como
   `logs_email_liberado` e depois corrigida como `logs_email_liberado_v2`:
   policies de INSERT/SELECT em `logs_usuarios` aceitam também e-mails liberados.
   A primeira versão usava subconsulta direta em `emails_liberados`, que sofria
   RLS e devolvia 401; a versão final chama `james_papel_liberado(email)`.
+- `20261129160003_root_unico.sql` — aplicada como `root_unico`: tabela
+  `config_root`, RPC `james_root_email()`, bloqueio de root na RPC de adição e
+  policies de log estendidas ao e-mail root. Detalhes no documento específico.
 
 ## Verificação
 
