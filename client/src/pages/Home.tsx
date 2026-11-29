@@ -11,26 +11,23 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { IDENTIDADE_STORAGE_KEY } from "@shared/permissions";
+import {
+  MAX_BOTOES,
+  normalizarLista,
+  type BotaoGrade,
+} from "@shared/homeGrade";
+import { getOwnerEmail } from "@/lib/supabase";
+import {
+  carregarGradeRemota,
+  descarregarGradeRemota,
+  salvarGradeRemota,
+} from "@/lib/homeGrade";
 
 const STORAGE_KEY = "home-grade-botoes-v1";
 const COLUNAS = 6;
 const LINHAS = 5;
 const BOTOES_INICIAIS = COLUNAS * LINHAS;
-const MAX_BOTOES = 120;
-
-interface BotaoGrade {
-  nome: string;
-  link: string;
-  cor: string;
-  alarme: boolean;
-  alarmeHorario: string;
-  alarmeDias: number[];
-  alarmeDisparadoEm: string;
-  checklist: boolean;
-  checklistItens: { texto: string; feito: boolean }[];
-  trilha: boolean;
-  trilhaItens: { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }[];
-}
 
 function padrao(): BotaoGrade[] {
   return Array.from({ length: BOTOES_INICIAIS }, (_, i) => ({
@@ -46,71 +43,6 @@ function padrao(): BotaoGrade[] {
     trilha: false,
     trilhaItens: [],
   }));
-}
-
-function normalizarLista(dados: unknown): BotaoGrade[] {
-  if (!Array.isArray(dados)) return [];
-  return dados
-    .slice(0, MAX_BOTOES)
-    .map((item, i) => {
-      if (!item || typeof item !== "object") return null;
-      return {
-        nome:
-          typeof item.nome === "string" && item.nome.trim()
-            ? item.nome.trim().slice(0, 40)
-            : `Botão ${i + 1}`,
-        link:
-          typeof item.link === "string" ? item.link.trim().slice(0, 500) : "",
-        cor: typeof item.cor === "string" ? item.cor.trim().slice(0, 20) : "",
-        alarme: item.alarme === true,
-        alarmeHorario:
-          typeof item.alarmeHorario === "string" &&
-          /^\d{2}:\d{2}$/.test(item.alarmeHorario.trim())
-            ? item.alarmeHorario.trim()
-            : "",
-        alarmeDias: Array.isArray(item.alarmeDias)
-          ? item.alarmeDias
-              .map((d: unknown) => Number(d))
-              .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
-          : [0, 1, 2, 3, 4, 5, 6],
-        alarmeDisparadoEm:
-          typeof item.alarmeDisparadoEm === "string"
-            ? item.alarmeDisparadoEm.trim().slice(0, 10)
-            : "",
-        checklist: item.checklist === true,
-        checklistItens: Array.isArray(item.checklistItens)
-          ? item.checklistItens
-              .filter(
-                (x: unknown): x is { texto: string; feito: boolean } =>
-                  !!x && typeof x === "object"
-              )
-              .map((x: { texto: string; feito: boolean }) => ({
-                texto:
-                  typeof x.texto === "string"
-                    ? x.texto.trim().slice(0, 80)
-                    : "",
-                feito: x.feito === true,
-              }))
-              .filter((x: { texto: string; feito: boolean }) => x.texto !== "")
-          : [],
-        trilha: item.trilha === true,
-        trilhaItens: Array.isArray(item.trilhaItens)
-          ? item.trilhaItens
-              .filter((x: unknown): x is Record<string, unknown> => !!x && typeof x === "object")
-              .map((x: Record<string, unknown>) => {
-                const titulo =
-                  typeof x.titulo === "string" ? x.titulo.trim().slice(0, 120)
-                  : typeof x.texto === "string" ? x.texto.trim().slice(0, 120)
-                  : "";
-                const tipo = x.tipo === "link" || x.tipo === "pdf" ? x.tipo : "texto";
-                const url = typeof x.url === "string" ? x.url.trim().slice(0, 500) : "";
-                return { titulo, feito: x.feito === true, tipo: tipo as "texto" | "link" | "pdf", url };
-              })
-              .filter((x: { titulo: string; feito: boolean; tipo: "texto" | "link" | "pdf"; url: string }) => x.titulo !== "" || x.url !== "")
-          : [],
-      } as BotaoGrade;
-    })
-    .filter((x): x is BotaoGrade => x !== null);
 }
 
 function carregar(): BotaoGrade[] {
@@ -200,6 +132,109 @@ export default function Home() {
   const arrastando = useRef<number | null>(null);
   const houveArrasto = useRef(false);
   const inputArquivoRef = useRef<HTMLInputElement>(null);
+
+  // Persistência remota: a grade passa a ser global e permanente no Supabase.
+  const [sincronismo, setSincronismo] = useState<
+    "carregando" | "sincronizado" | "salvando" | "erro" | "local"
+  >("carregando");
+  const sincronizadoRef = useRef(false);
+  const pendenteRef = useRef(false);
+  const timerRemotoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const versaoRef = useRef(0);
+
+  function identidadeAtual(): string {
+    try {
+      return localStorage.getItem(IDENTIDADE_STORAGE_KEY) || getOwnerEmail();
+    } catch {
+      return getOwnerEmail();
+    }
+  }
+
+  // Na entrada, o banco manda: se houver grade salva, ela substitui a local.
+  // Se o banco estiver vazio, a grade atual é migrada para ele (primeira vez).
+  useEffect(() => {
+    let ativo = true;
+    void carregarGradeRemota().then(({ ok, lista, atualizadoEm }) => {
+      if (!ativo) return;
+      if (ok && lista) {
+        // Cópia de segurança: se outra máquina havia enviado uma grade diferente,
+        // o que estava neste navegador continua recuperável.
+        try {
+          if (JSON.stringify(itensRef.current) !== JSON.stringify(lista)) {
+            localStorage.setItem(
+              "home-grade-botoes-local-anterior-v1",
+              JSON.stringify(itensRef.current)
+            );
+          }
+        } catch {
+          // storage indisponível
+        }
+        itensRef.current = lista;
+        setItens(lista);
+        salvar(lista);
+        setSincronismo("sincronizado");
+      } else if (ok) {
+        void salvarGradeRemota(itensRef.current, identidadeAtual()).then(
+          ({ ok: gravou }) => {
+            if (!ativo) return;
+            setSincronismo(gravou ? "sincronizado" : "erro");
+          }
+        );
+      } else {
+        setSincronismo("local");
+      }
+      sincronizadoRef.current = true;
+    });
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  // Qualquer alteração (nome, link, cor, alarme, checklist, trilha, ordem,
+  // criação, exclusão ou importação) é enviada ao banco automaticamente.
+  useEffect(() => {
+    salvar(itens);
+    if (!sincronizadoRef.current) return;
+
+    const versao = ++versaoRef.current;
+    pendenteRef.current = true;
+    setSincronismo("salvando");
+    if (timerRemotoRef.current) clearTimeout(timerRemotoRef.current);
+    timerRemotoRef.current = setTimeout(() => {
+      void salvarGradeRemota(itensRef.current, identidadeAtual()).then(
+        ({ ok }) => {
+          if (versao !== versaoRef.current) return;
+          if (!ok) {
+            setSincronismo("erro");
+            return;
+          }
+          pendenteRef.current = false;
+          setSincronismo("sincronizado");
+        }
+      );
+    }, 500);
+    return () => {
+      if (timerRemotoRef.current) clearTimeout(timerRemotoRef.current);
+    };
+  }, [itens]);
+
+  // Fechar/recarregar a aba não pode perder a última alteração pendente.
+  useEffect(() => {
+    const descarregar = () => {
+      if (pendenteRef.current) {
+        descarregarGradeRemota(itensRef.current, identidadeAtual());
+      }
+    };
+    const aoOcultar = () => {
+      if (document.visibilityState === "hidden") descarregar();
+    };
+    window.addEventListener("pagehide", descarregar);
+    document.addEventListener("visibilitychange", aoOcultar);
+    return () => {
+      window.removeEventListener("pagehide", descarregar);
+      document.removeEventListener("visibilitychange", aoOcultar);
+    };
+  }, []);
 
   useEffect(() => {
     salvar(itens);
@@ -673,6 +708,21 @@ export default function Home() {
         </div>
         <p className="text-[11px] text-gray-400 max-w-xs text-right">
           Arraste os botões para reordenar. Clique no lápis para editar.
+          <span
+            className={`mt-1 block text-[10px] font-semibold ${
+              sincronismo === "erro"
+                ? "text-[#ee4d2d]"
+                : sincronismo === "sincronizado"
+                  ? "text-[#10b981]"
+                  : "text-gray-400"
+            }`}
+          >
+            {sincronismo === "carregando" && "Carregando do banco…"}
+            {sincronismo === "salvando" && "Salvando alteração no banco…"}
+            {sincronismo === "sincronizado" && "✓ Salvo no banco (automático)"}
+            {sincronismo === "erro" && "Falha ao salvar no banco — salvo neste navegador"}
+            {sincronismo === "local" && "Sem banco — salvo neste navegador"}
+          </span>
         </p>
         <div className="flex flex-wrap items-center gap-2 justify-end">
           <div className="flex items-center gap-2">
