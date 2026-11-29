@@ -57,14 +57,12 @@ O `remote` `origin` já aponta para
 (repo público, vazio, branch padrão `main`) e o branch local foi renomeado de
 `master` para `main`, então o push não terá conflito.
 
-O push ainda não foi feito porque esta máquina não tem sessão do GitHub, `gh`
-instalado nem credencial salva. Para completar em um comando:
+**Push concluído pelo terminal** com `git push -u origin main`. HEAD local e
+remoto conferem: **`9e8f1ac663cfbef7e99975980cb097bfbdb013fa`**.
+Repositório: https://github.com/devjambr-hue/https-github.com-seu-usuario-gestao-turno
+(153 arquivos na árvore remota, incluindo rodapé, versão, migration e docs).
 
-```
-pwsh -File scripts/publicar-github.ps1
-```
-
-O script pede o PAT de forma oculta, faz `push -u origin main` com o token
-apenas nesse comando (`git -c`) e com `credential.helper=` desativado, de modo
-que nada fica salvo no `.git/config` nem no Credential Manager. PAT clássico:
-escopo `repo` (ou `public_repo`); *fine-grained*: `Contents: write`.
+Também deixei `scripts/publicar-github.ps1` para publicações futuras: pede o
+PAT de forma oculta, faz `push -u origin main` com o token apenas nesse comando
+(`git -c`) e com `credential.helper=` desativado, sem salvar credencial no
+`.git/config` ou no Credential Manager.
