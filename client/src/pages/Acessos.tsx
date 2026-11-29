@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, RefreshCw, Shield, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Check, Plus, RefreshCw, Shield, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAccess } from "@/contexts/AccessContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -19,13 +21,20 @@ import {
   type SolicitacaoAcesso,
 } from "@/lib/acessoSolicitacao";
 import { formatarDataHora } from "@/lib/logs";
+import {
+  adicionarEmailParticular,
+  listarEmailsParticulares,
+  removerEmailParticular,
+  type EmailLiberado,
+} from "@/lib/acessoParticular";
+import type { Papel } from "@shared/permissions";
 
 /**
  * Gestão de acessos (root/programador).
- * Lista solicitações de acesso enviadas pela porta de entrada e permite
- * aprovar ou recusar. Na aprovação, o e-mail (mesmo fictício/fora do domínio)
- * é liberado para entrada e registrado em `emails_liberados` — aprovar não
- * comprova posse da caixa, só autoriza o e-mail declarado no pedido.
+ * Lista solicitações para aprovar/recusar e permite adicionar ou remover
+ * e-mails diretamente, escolhendo o papel (usuário, gestor ou root). A permissão
+ * fica em `emails_liberados` — sem Auth, isso autoriza o endereço declarado,
+ * mas não comprova que a caixa pertence a quem entrou.
  */
 export default function Acessos() {
   const { identidade } = useAccess();
@@ -33,12 +42,23 @@ export default function Acessos() {
   const [erro, setErro] = useState<string | undefined>();
   const [carregando, setCarregando] = useState(true);
   const [processando, setProcessando] = useState<string | null>(null);
+  const [liberados, setLiberados] = useState<EmailLiberado[]>([]);
+  const [erroLiberados, setErroLiberados] = useState<string | undefined>();
+  const [novoEmail, setNovoEmail] = useState("");
+  const [novoPapel, setNovoPapel] = useState<Papel>("usuario");
+  const [adicionando, setAdicionando] = useState(false);
+  const [removendo, setRemovendo] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const r = await listarSolicitacoesAcesso();
-    setItens(r.itens);
-    setErro(r.erro);
+    const [solicitacoes, liberacao] = await Promise.all([
+      listarSolicitacoesAcesso(),
+      listarEmailsParticulares(),
+    ]);
+    setItens(solicitacoes.itens);
+    setErro(solicitacoes.erro);
+    setLiberados(liberacao.itens);
+    setErroLiberados(liberacao.erro);
     setCarregando(false);
   }, []);
 
@@ -76,6 +96,42 @@ export default function Acessos() {
     void carregar();
   }
 
+  async function adicionar(evento: FormEvent) {
+    evento.preventDefault();
+    const email = novoEmail.trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      toast.error("Informe um e-mail válido.");
+      return;
+    }
+    setAdicionando(true);
+    const r = await adicionarEmailParticular({
+      email,
+      papel: novoPapel,
+      liberadoPor: identidade ?? "root",
+    });
+    setAdicionando(false);
+    if (!r.ok) {
+      toast.error(r.erro ?? "Falha ao adicionar o e-mail.");
+      return;
+    }
+    toast.success(`Acesso liberado para ${email} como ${novoPapel}.`);
+    setNovoEmail("");
+    setNovoPapel("usuario");
+    void carregar();
+  }
+
+  async function remover(item: EmailLiberado) {
+    setRemovendo(item.email);
+    const r = await removerEmailParticular(item.email);
+    setRemovendo(null);
+    if (!r.ok) {
+      toast.error(r.erro ?? "Falha ao remover o e-mail.");
+      return;
+    }
+    toast.success(`Acesso removido: ${item.email}.`);
+    void carregar();
+  }
+
   return (
     <div className="p-6 space-y-6">
       <Card>
@@ -110,6 +166,105 @@ export default function Acessos() {
               Recarregar
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Plus className="h-5 w-5 text-[#ee4d2d]" />
+            Acesso particular
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-muted-foreground">
+            Adicione um e-mail fora do domínio padrão e escolha o papel. Ele poderá
+            entrar informando esse endereço na porta de entrada. Sem Auth, a
+            liberação autoriza o endereço declarado — não prova a posse da caixa.
+          </p>
+
+          <form onSubmit={adicionar} className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+            <div className="space-y-1">
+              <Label htmlFor="email-particular">E-mail</Label>
+              <Input
+                id="email-particular"
+                type="email"
+                value={novoEmail}
+                onChange={e => setNovoEmail(e.target.value)}
+                placeholder="nome@exemplo.com"
+                className="h-9"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="papel-particular">Papel</Label>
+              <select
+                id="papel-particular"
+                value={novoPapel}
+                onChange={e => setNovoPapel(e.target.value as Papel)}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="usuario">Usuário</option>
+                <option value="gestor">Gestor</option>
+                <option value="root">Root</option>
+              </select>
+            </div>
+            <Button type="submit" disabled={adicionando} className="h-9">
+              <Plus className="mr-2 h-3.5 w-3.5" />
+              {adicionando ? "Adicionando…" : "Adicionar"}
+            </Button>
+          </form>
+
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>E-mail liberado</TableHead>
+                  <TableHead className="w-[100px]">Papel</TableHead>
+                  <TableHead className="w-[180px]">Liberado por</TableHead>
+                  <TableHead className="w-[150px]">Data</TableHead>
+                  <TableHead className="w-[110px]">Ação</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {liberados.map(item => (
+                  <TableRow key={item.email}>
+                    <TableCell className="text-xs font-semibold">{item.email}</TableCell>
+                    <TableCell className="text-xs capitalize">{item.papel}</TableCell>
+                    <TableCell className="text-[11px] text-muted-foreground">
+                      {item.liberado_por || "—"}
+                    </TableCell>
+                    <TableCell className="text-[11px] text-muted-foreground">
+                      {item.created_at ? formatarDataHora(item.created_at) : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 border-red-200 px-2 text-red-600 hover:bg-red-50"
+                        disabled={removendo === item.email}
+                        onClick={() => void remover(item)}
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" /> Remover
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {liberados.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="p-4 text-center text-xs text-muted-foreground">
+                      Nenhum e-mail liberado fora do domínio.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {erroLiberados && (
+            <p className="text-xs text-amber-700">
+              Não foi possível carregar a lista de liberados: {erroLiberados}
+            </p>
+          )}
         </CardContent>
       </Card>
 

@@ -15,7 +15,8 @@ import {
   pareceChave,
   validarChaveApi,
 } from "@/lib/apiKey";
-import { solicitarAcesso, verificarEmailLiberado } from "@/lib/acessoSolicitacao";
+import { solicitarAcesso } from "@/lib/acessoSolicitacao";
+import { papelLiberado } from "@/lib/acessoParticular";
 
 /**
  * Porta de entrada da plataforma.
@@ -23,6 +24,8 @@ import { solicitarAcesso, verificarEmailLiberado } from "@/lib/acessoSolicitacao
  * Dois jeitos de entrar, com a mesma identidade por trás:
  *
  *   - e-mail do domínio liberado (`@gestao-turno.local` por padrão);
+ *   - e-mail fora do domínio liberado pelo root em `/acessos`, com o papel
+ *     escolhido por ele;
  *   - chave de API (`jam_…`), digitada no campo ou recebida pelo link
  *     `?chave=jam_…`. A chave é conferida no banco (só o hash fica salvo) e
  *     identifica o dono dela — quem usa não precisa saber o e-mail.
@@ -141,12 +144,12 @@ export default function AccessGate() {
     }
 
     // O domínio é o caminho normal; esta consulta cobre quem o root liberou fora
-    // dele. Pedido pendente não entra: a aprovação é que grava em `emails_liberados`.
+    // dele. Pedido pendente não entra: só a liberação grava em `emails_liberados`.
     setValidando(true);
-    const liberado = await verificarEmailLiberado(digitado);
+    const papel = await papelLiberado(digitado);
     setValidando(false);
-    if (liberado) {
-      identificarAprovado(digitado, "acesso liberado por aprovação do root");
+    if (papel) {
+      identificarAprovado(digitado, papel, "acesso liberado pelo root");
       setErro(null);
       toast(`Acesso liberado para ${digitado.toLowerCase()}.`);
       return;
@@ -206,9 +209,9 @@ export default function AccessGate() {
           <span className="heading-dot">.</span>
         </h1>
         <p>
-          Informe o seu e-mail corporativo ou a sua chave de API. Só entram
-          endereços do domínio <b>@{config.dominio}</b> e chaves emitidas para
-          ele — outros domínios são recusados na porta de entrada.
+          Informe o seu e-mail ou a sua chave de API. Entram endereços do
+          domínio <b>@{config.dominio}</b>, e-mails liberados pelo root e chaves
+          emitidas para eles.
         </p>
 
         <form
@@ -223,7 +226,7 @@ export default function AccessGate() {
               if (erro) setErro(null);
             }}
             placeholder={`seunome@${config.dominio} ou jam_…`}
-            aria-label="E-mail corporativo ou chave de API"
+            aria-label="E-mail ou chave de API"
             autoFocus
             autoComplete="off"
             spellCheck={false}
