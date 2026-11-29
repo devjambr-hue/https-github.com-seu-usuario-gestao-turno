@@ -33,7 +33,7 @@ Resposta:
 ```json
 {
   "ok": true,
-  "owner_email": "jamerson.silva@shopee.com",
+  "owner_email": "owner@gestao-turno.local",
   "colaboradores": [
     { "id": "…", "nome": "…", "colaborador": "…", "funcao": "…", "turno": "…", "email": "…", "codigo_alocacao": "…" }
   ],
@@ -71,7 +71,7 @@ Criar (troque `TEXTO_DA_CHAVE` e gere algo aleatório, com pelo menos 24 bytes):
 insert into public.api_keys (nome, prefixo, chave_hash, owner_email, escopo)
 values ('Chave 2', left('TEXTO_DA_CHAVE', 12),
         encode(digest('TEXTO_DA_CHAVE', 'sha256'), 'hex'),
-        'jamerson.silva@shopee.com', 'leitura');
+        'owner@gestao-turno.local', 'leitura');
 ```
 
 Revogar (a chave para de funcionar na hora, sem apagar o histórico):

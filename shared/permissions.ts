@@ -6,7 +6,7 @@ import { managementItems, type ManagementNode } from "./management";
  * Duas coisas moram aqui, e as duas valem para cliente e servidor:
  *
  *   1. QUEM ENTRA — a tela de identificação só aceita e-mails do domínio
- *      liberado (por padrão `@shopee.com`); qualquer outro domínio é negado
+ *      liberado (por padrão `@gestao-turno.local`); qualquer outro domínio é negado
  *      na porta. Dentro do domínio, o e-mail define o papel:
  *        - `root`     → conta root/programador (lista `rootEmails`);
  *        - `gestor`   → gestor principal confirmado (lista `gestores`);
@@ -25,16 +25,16 @@ import { managementItems, type ManagementNode } from "./management";
  */
 
 /** Domínio aceito na tela de entrada. Editável pela raiz na tela de gestão. */
-export const DOMINIO_PADRAO = "shopee.com";
+export const DOMINIO_PADRAO = "gestao-turno.local";
 
-/** Conta root/programador: gestor e programador da plataforma, conforme pedido. */
-export const ROOT_PADRAO = "jamerson.silva@shopee.com";
+/** Conta root/programador: identificador local, sem vínculo com e-mail real. */
+export const ROOT_PADRAO = "owner@gestao-turno.local";
 
 /** Gestores principais, confirmados a partir destes e-mails. */
 export const GESTORES_PADRAO = [
-  "ruan.antunes@shopee.com",
-  "joao.vcorreia@shopee.com",
-  "jamerson.silva@shopee.com",
+  "owner@gestao-turno.local",
+  "gestor1@gestao-turno.local",
+  "gestor2@gestao-turno.local",
 ] as const;
 
 /** Rota do histórico de uso (restrita a gestor/root pela matriz). */
@@ -262,7 +262,7 @@ export function configPadrao(): ConfigAcessos {
 // Identificação
 // ---------------------------------------------------------------------------
 
-/** O e-mail pertence ao domínio liberado? (`x@sub.shopee.com` não passa.) */
+/** O e-mail pertence ao domínio liberado? (`x@sub.gestao-turno.local` não passa.) */
 export function emailPermitido(
   email: string | null | undefined,
   dominio: string
@@ -293,7 +293,7 @@ export function perfisPermitidos(papel: Papel): Perfil[] {
   return ["operador"];
 }
 
-/** Iniciais do avatar: `ruan.antunes@…` → `RA`. */
+/** Iniciais do avatar: `gestor.um@…` → `GU`. */
 export function iniciaisDoEmail(email: string): string {
   const local = email.split("@")[0] ?? "";
   const partes = local.split(/[._-]+/).filter(Boolean);

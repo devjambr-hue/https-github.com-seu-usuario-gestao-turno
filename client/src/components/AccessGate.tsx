@@ -22,7 +22,7 @@ import { solicitarAcesso, verificarEmailLiberado } from "@/lib/acessoSolicitacao
  *
  * Dois jeitos de entrar, com a mesma identidade por trás:
  *
- *   - e-mail do domínio liberado (`@shopee.com` por padrão);
+ *   - e-mail do domínio liberado (`@gestao-turno.local` por padrão);
  *   - chave de API (`jam_…`), digitada no campo ou recebida pelo link
  *     `?chave=jam_…`. A chave é conferida no banco (só o hash fica salvo) e
  *     identifica o dono dela — quem usa não precisa saber o e-mail.

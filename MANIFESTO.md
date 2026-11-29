@@ -69,10 +69,10 @@ original (estado em `localStorage`), então não precisaram de mock.
 A porta de entrada pede um e-mail. Use o e-mail padrão de acesso:
 
 ```
-jamerson.silva@shopee.com
+owner@gestao-turno.local
 ```
 
-Domínio liberado: `shopee.com`.
+Domínio liberado: `gestao-turno.local`.
 
 ## Comandos
 

@@ -17,7 +17,7 @@
 
 ## Funcionalidades em produção (resumo)
 - **Home (controle de turno):** grade editável; alarme (horário/dias, pop-up vermelho); checklist; trilha de conhecimento com **links e PDFs via URL** (migração de itens antigos); modal de edição com rodapé **Excluir/Cancelar/Salvar** em linhas separadas/alinhados; **Salvar modelo (.txt)** exporta todos os botões/links/informações; **Importar modelo** (.txt/.json) normaliza e aplica/persiste imediatamente o modelo importado. Persistência local: `localStorage` (`home-grade-botoes-v1`).
-- **Acesso:** login por `@shopee.com` ou chave `jam_…`; **Solicitar acesso** (inclusive e-mail fictício) na porta de entrada; **Gestão de Acessos** (`/acessos`, root) aprova/recusa; aprovação libera e-mail em `emails_liberados` (RPCs/tabelas aplicadas no Supabase `memwdkhzghbzzymnabsc`).
+- **Acesso:** login por `@gestao-turno.local` ou chave `jam_…`; **Solicitar acesso** (inclusive e-mail fictício) na porta de entrada; **Gestão de Acessos** (`/acessos`, root) aprova/recusa; aprovação libera e-mail em `emails_liberados` (RPCs/tabelas aplicadas no Supabase `memwdkhzghbzzymnabsc`).
 
 ## Logs Supabase (registros desta sequência)
 - `5513235e-9306-49e6-8ddb-de42a81cd70c` — `home_atualizada` (`/`) — trilha links/PDF + modal + deploy/commit.

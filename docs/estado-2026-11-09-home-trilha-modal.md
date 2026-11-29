@@ -27,7 +27,7 @@
 - Tabela: `public.logs_usuarios`
 - Registro inserido:
   - `id`: `5513235e-9306-49e6-8ddb-de42a81cd70c`
-  - `email`: `jamerson.silva@shopee.com`
+  - `email`: `owner@gestao-turno.local`
   - `evento`: `home_atualizada`
   - `rota`: `/`
   - `created_at`: `2026-11-09 16:46:27.875773+00`
@@ -36,11 +36,11 @@
 ## Como verificar se um e-mail é válido para acesso (antes de executar atividade)
 
 ### 1) Regra de entrada (porta de acesso)
-- O app aceita **e-mail do domínio liberado** (padrão `@shopee.com`) **ou** **chave de API** (`jam_…`). Outros domínios são negados no `AccessGate` (`client/src/components/AccessGate.tsx`).
-- Validação de e-mail (regra base em `shared/permissions.ts`): formato válido **e** termina com `@{dominio}`. Ex.: `nome@shopee.com` → ok; `nome@gmail.com` → negado; `x@sub.shopee.com` não passa pela regra atual de sufixo exato `@dominio`.
+- O app aceita **e-mail do domínio liberado** (padrão `@gestao-turno.local`) **ou** **chave de API** (`jam_…`). Outros domínios são negados no `AccessGate` (`client/src/components/AccessGate.tsx`).
+- Validação de e-mail (regra base em `shared/permissions.ts`): formato válido **e** termina com `@{dominio}`. Ex.: `nome@gestao-turno.local` → ok; `nome@gmail.com` → negado; `x@sub.gestao-turno.local` não passa pela regra atual de sufixo exato `@dominio`.
 
 **Check rápido (manual):**
-- Confirmar domínio esperado (padrão `shopee.com`) e se o e-mail termina com `@shopee.com`.
+- Confirmar domínio esperado (padrão `gestao-turno.local`) e se o e-mail termina com `@gestao-turno.local`.
 - No app: tentar entrar na tela de acesso; a mensagem de erro indica se o domínio/chave é aceito.
 
 ### 2) Validar contra a configuração vigente (banco)

@@ -324,7 +324,7 @@ export default function Colaboradores() {
                 type="email"
                 value={form.email}
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                placeholder="nome@shopee.com"
+                placeholder="nome@gestao-turno.local"
               />
             </div>
             <div className="space-y-1">
